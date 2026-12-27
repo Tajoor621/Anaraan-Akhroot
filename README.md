@@ -6,7 +6,7 @@ SpicyForge is a professional, local-first Progressive Web App built for adult-or
 
 Designed for creators, role-players, and visual storytellers who need consistent characters, adult-capable generation, and full data control. Complex multi-model workflows are simplified into an installable PWA: create persistent characters, chat with memory, generate images and short videos, extend clips, and keep everything in a private on-device gallery.
 
-By keeping assets, API keys, and conversations on the user’s phone (with optional Bring-Your-Own-Key providers), SpicyForge removes cloud dependence, recurring platform fees, and the content filters that limit adult creative work. The result is a focused, installable tool that turns fragmented creative impulses into coherent Spicy content ready for personal use or further production.
+By keeping assets, API keys, and conversations on the user’s phone (with optional Bring-Your-Own-Key providers), SpicyForge avoids recurring operator fees. Online generation remains subject to provider policies and pricing. The result is a focused, installable tool that turns fragmented creative impulses into coherent Spicy content ready for personal use or further production.
 
 ---
 
@@ -30,7 +30,7 @@ SpicyForge is a private, installable mobile PWA for adult AI companions and visu
 | 18+ Age gate + passphrase key vault | ✅ |
 | Spicy mode (default ON) | ✅ |
 | Provider key entry + ToS acknowledgment | ✅ |
-| Text → Image (BYOK) | ✅ (adapter skeleton – tune endpoint to your provider) |
+| Text → Image (BYOK) | Pollinations, Venice, fal.ai, Replicate |
 | Photo → Video | ✅ (UI + flow; requires i2v-capable key) |
 | Character vault | ✅ |
 | Per-character chat memory | ✅ |
@@ -61,7 +61,7 @@ GITHUB_PAGES=true npm run build
 | Hosting (GitHub Pages / Cloudflare Pages) | $0 |
 | Optional CORS Worker | $0 (free tier) |
 | Database / keys / gallery | $0 (on device) |
-| Generation | Paid by user’s own API keys or local WebGPU |
+| Generation | User allowance or credits for AI. Local Remix is free. WebGPU is planned. |
 
 ## Safety & ToS
 
@@ -90,8 +90,12 @@ Open Generate → Remix · $0 → HD portrait. Choose a clearly adult, consentin
 
 Run the production preview at /spicyforge/ with GITHUB_PAGES=true. With Playwright and Chromium installed, run node tests/portrait.cjs and node tests/remix.cjs. Set TEST_VIDEO to a short local WebM to exercise video processing.
 
-## Pollinations Classic
+## Generate with Pollinations
 
-Choose Generate → Image → Free · Pollinations Classic (no key). Review the provider terms and confirm consent before sending. Classic uses the online image.pollinations.ai endpoint at 768 × 768 by default. No account, operator token or paid fallback is configured. Capacity is limited. The separate gen.pollinations.ai endpoint requires authentication.
+1. Open Generate → Image or Text → Video. Type a prompt and tap Connect Pollinations · API key. You can also select Pollinations in Settings.
+2. Read and accept the terms. Choose Connect Pollinations, sign in, review your budget and allow generation access. Use the same browser tab to return and unlock your vault. SpicyForge uses authorization code + PKCE. Only the resulting encrypted credential is saved in IndexedDB. No operator secret or account is bundled.
+3. Confirm consent and submit. Check your account allowance first. Z-Image Turbo can use available Quest credits and may consume paid credit if enabled. The current catalog does not guarantee free generation. Safe filtering is requested. Prompts appear in provider URLs and may be logged or embedded in metadata.
+4. Animated still creates a 4-second local zoom clip from one generated image. It costs one image request. AI video generates 5 seconds of silent Wan 2.2 Fast footage at 480p and requires separate paid confirmation. Photo → Video still requires a compatible fal.ai or Replicate key. Remix works offline without credits.
+5. Classic is a limited, unauthenticated endpoint. It may reject browser requests for missing verification or capacity. No request automatically retries through a paid model. Reconnect in Settings if a key expires. Removing it locally does not revoke it at Pollinations.
 
-Prompts are sent in the request URL and may be logged or embedded in image metadata. Avoid sensitive details. The app requests private and safe processing even in Spicy mode. Provider policies and filtering apply. For offline effects use Remix instead. Run node tests/pollinations.cjs with the Chromium preview setup above to test the integration with simulated responses.
+Run node tests/prompt.cjs and node tests/pollinations.cjs against the Pages preview with Playwright and Chromium. OAuth and media responses are simulated. Set TEST_VIDEO to a short WebM to include the paid video confirmation test. See [authentication](https://github.com/pollinations/pollinations/blob/main/APIDOCS.md) and the live [image](https://gen.pollinations.ai/image/models) and [video](https://gen.pollinations.ai/video/models) catalogs.

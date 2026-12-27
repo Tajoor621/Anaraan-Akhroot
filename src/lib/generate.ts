@@ -1,3 +1,4 @@
+import { remix } from "./remix";
 import { getDB, type Asset, type ProviderKey, logAudit } from "./db";
 import { decrypt } from "./crypto";
 import { getProvider } from "./providers/registry";
@@ -24,6 +25,7 @@ export async function generate(
   spicy: boolean,
   consent: boolean,
   source?: Blob,
+  output: "image" | "clip" | "ai-video" = "image",
 ) {
   const check = await preflight(prompt);
   if (!check.ok) throw Error(check.reason);
@@ -32,7 +34,7 @@ export async function generate(
     throw Error("Confirm adulthood and consent before generating.");
   }
   const adapter = getProvider(provider.id)!;
-  const capability = source ? "i2v" : "t2i";
+  const capability = source ? "i2v" : output === "ai-video" ? "t2v" : "t2i";
   if (!adapter.capabilities.includes(capability))
     throw Error("Select a compatible key");
   const extend = source?.type.startsWith("video/");
@@ -83,7 +85,7 @@ export async function generate(
         if (!response.ok) throw Error("Media download failed");
         blob = await response.blob();
       }
-      const kind = source ? "video" : "image";
+      const kind = source || capability === "t2v" ? "video" : "image";
       if (!blob.size || !blob.type.startsWith(kind + "/"))
         throw Error("Unexpected media type");
       const db = await getDB();
@@ -93,7 +95,7 @@ export async function generate(
           ts: Date.now(),
           blob,
           tags,
-          kind,
+          kind: blob.type.startsWith("video/") ? "video" : "image",
           mime: blob.type,
           prompt,
           spicy,
@@ -104,6 +106,16 @@ export async function generate(
         await useLibrary.getState().refresh();
       };
       await save(blob, []);
+      if (output === "clip" && !source) {
+        try {
+          const video = await remix(blob, "Live photo", spicy, "", 720);
+          await save(video, ["Live photo", "Local animation"]);
+        } catch {
+          throw Error(
+            "Image saved to Gallery. Local clip recording failed. Keep this tab visible and retry from Remix.",
+          );
+        }
+      }
       if (extend) {
         try {
           await save(await stitch(source!, blob), ["extended"]);

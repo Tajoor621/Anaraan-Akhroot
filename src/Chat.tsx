@@ -91,7 +91,8 @@ export default function Chat({
               const form = e.currentTarget,
                 text = String(new FormData(form).get("message")).trim();
               if (!text) return;
-              const video = /animate|make (a )?video/i.test(text);
+              const video =
+                /animate|(?:generate|make|create) (?:a )?video/i.test(text);
               const intent =
                 video ||
                 /generate (an? )?(image|photo)|draw|create (an? )?image/i.test(

@@ -1,11 +1,21 @@
+import { connect } from "./lib/connect";
 import { useState } from "react";
 import { getDB } from "./lib/db";
 import { encrypt } from "./lib/crypto";
 import { listProviders, getProvider } from "./lib/providers/registry";
 import { useSettings } from "./stores/settings";
 import { useLibrary } from "./stores/library";
-export default function ProviderSetup() {
-  const [id, select] = useState("venice");
+export default function ProviderSetup({
+  draft,
+  start = "venice",
+  onSaved,
+}: {
+  draft: string;
+  start?: string;
+  onSaved?: (id: string) => void;
+}) {
+  const [id, select] = useState(start);
+  const [notice, notify] = useState("");
   const provider = getProvider(id)!;
   const { providers, refresh } = useLibrary();
   const key = useSettings((s) => s.sessionKey)!;
@@ -16,22 +26,36 @@ export default function ProviderSetup() {
         onSubmit={async (e) => {
           e.preventDefault();
           const form = e.currentTarget;
+          if (id === "pollinations") {
+            try {
+              await connect(key, draft);
+            } catch {
+              notify("Unable to start sign-in. Check session storage.");
+            }
+            return;
+          }
           const secret = String(new FormData(form).get("secret")).trim();
-          if (!secret) return;
-          const keyCiphertext = await encrypt(secret, key);
-          await (
-            await getDB()
-          ).put("providers", {
-            id,
-            label: provider.label,
-            capability: provider.capabilities,
-            tosUrl: provider.tosUrl,
-            adultAllowed: provider.adultAllowed === true,
-            endpoint: id,
-            keyCiphertext,
-          });
-          form.reset();
-          await refresh();
+          if (!secret) return notify("Enter your API key.");
+          try {
+            const keyCiphertext = await encrypt(secret, key);
+            await (
+              await getDB()
+            ).put("providers", {
+              id,
+              label: provider.label,
+              capability: provider.capabilities,
+              tosUrl: provider.tosUrl,
+              adultAllowed: provider.adultAllowed === true,
+              endpoint: id,
+              keyCiphertext,
+            });
+            form.reset();
+            await refresh();
+            notify("Key encrypted and saved.");
+            onSaved?.(id);
+          } catch {
+            notify("Unable to save. Check local storage and try again.");
+          }
         }}
       >
         <h2>Add or replace a key</h2>
@@ -50,14 +74,33 @@ export default function ProviderSetup() {
               </option>
             ))}
         </select>
-        <input
-          name="secret"
-          required
-          type="password"
-          autoComplete="off"
-          aria-label="API key"
-          placeholder="Paste API key"
-        />
+        {id === "pollinations" && (
+          <>
+            <p>
+              Connect your account to get an encrypted generation key. Review
+              the budget on Pollinations, then return and unlock this vault.
+              Available Quest credits can cover images. AI video requires paid
+              credits.
+            </p>
+            <a
+              href="https://enter.pollinations.ai/"
+              target="_blank"
+              rel="noreferrer"
+            >
+              Check account and credits ↗
+            </a>
+          </>
+        )}
+        {id !== "pollinations" && (
+          <input
+            name="secret"
+            required
+            type="password"
+            autoComplete="off"
+            aria-label="API key"
+            placeholder="Paste API key"
+          />
+        )}
         <p>
           Requests go directly to {provider.label} and may cost credits. Free
           plans often prohibit adult content. Paid plans may also restrict it.
@@ -69,8 +112,11 @@ export default function ProviderSetup() {
           <input type="checkbox" required /> I accept the terms and will check
           each model’s content rules.
         </label>
-        <button className="primary">Encrypt & save</button>
+        <button className="primary">
+          {id === "pollinations" ? "Connect Pollinations" : "Encrypt & save"}
+        </button>
       </form>
+      {notice && <p role="status">{notice}</p>}
       {providers.map((p) => (
         <button
           key={p.id}
