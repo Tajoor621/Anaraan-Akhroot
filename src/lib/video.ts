@@ -1,0 +1,77 @@
+async function withVideo<T>(
+  blob: Blob,
+  run: (video: HTMLVideoElement) => Promise<T>,
+) {
+  const v = document.createElement("video");
+  v.muted = v.playsInline = true;
+  v.src = URL.createObjectURL(blob);
+  try {
+    await new Promise<void>((resolve, reject) => {
+      v.onloadeddata = () => resolve();
+      v.onerror = () => reject(Error("Unsupported video format"));
+    });
+    return await run(v);
+  } finally {
+    v.pause();
+    URL.revokeObjectURL(v.src);
+  }
+}
+function canvas(v: HTMLVideoElement) {
+  const c = document.createElement("canvas");
+  c.width = v.videoWidth;
+  c.height = v.videoHeight;
+  return c;
+}
+export const lastFrame = (blob: Blob) =>
+  withVideo(blob, async (v) => {
+    if (!Number.isFinite(v.duration)) throw Error("Video duration unavailable");
+    await new Promise<void>((resolve) => {
+      v.onseeked = () => resolve();
+      v.currentTime = Math.max(0, v.duration - 0.05);
+    });
+    const c = canvas(v);
+    c.getContext("2d")!.drawImage(v, 0, 0);
+    return new Promise<Blob>((resolve, reject) =>
+      c.toBlob(
+        (b) => (b ? resolve(b) : reject(Error("Frame unavailable"))),
+        "image/jpeg",
+        0.95,
+      ),
+    );
+  });
+export const stitch = (first: Blob, second: Blob) =>
+  withVideo(first, (a) =>
+    withVideo(second, async (b) => {
+      const c = canvas(a),
+        ctx = c.getContext("2d")!,
+        stream = c.captureStream(30);
+      const recorder = new MediaRecorder(stream);
+      const chunks: Blob[] = [];
+      const recorded = new Promise<Blob>((resolve, reject) => {
+        recorder.ondataavailable = (e) => chunks.push(e.data);
+        recorder.onerror = () => reject(Error("Recording failed"));
+        recorder.onstop = () =>
+          resolve(new Blob(chunks, { type: recorder.mimeType }));
+      });
+      try {
+        recorder.start();
+        for (const v of [a, b]) {
+          await v.play();
+          await new Promise<void>((resolve, reject) => {
+            function draw() {
+              if (v.error || document.hidden)
+                return reject(Error("Keep the app open during stitching"));
+              ctx.drawImage(v, 0, 0, c.width, c.height);
+              if (v.ended) resolve();
+              else requestAnimationFrame(draw);
+            }
+            draw();
+          });
+        }
+        recorder.stop();
+        return await recorded;
+      } finally {
+        stream.getTracks().forEach((t) => t.stop());
+      }
+    }),
+  );

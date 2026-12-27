@@ -1,4 +1,4 @@
-export type Capability = 't2i' | 'i2i' | 't2v' | 'i2v' | 'extend' | 'chat';
+export type Capability = "t2i" | "i2i" | "t2v" | "i2v" | "extend" | "chat";
 
 export interface GenerationRequest {
   capability: Capability;
@@ -15,7 +15,7 @@ export interface GenerationRequest {
 }
 
 export interface JobStatus {
-  state: 'queued' | 'running' | 'done' | 'failed';
+  state: "queued" | "running" | "done" | "failed";
   progress?: number;
   assetUrl?: string;
   assetBlob?: Blob;
@@ -28,10 +28,14 @@ export interface GenerationProvider {
   id: string;
   label: string;
   capabilities: Capability[];
-  adultAllowed: boolean | 'model-dependent';
+  adultAllowed: boolean | "model-dependent";
   tosUrl: string;
   maxDurationSec?: number;
-  submit(req: GenerationRequest, apiKey: string, proxyUrl?: string): Promise<{ jobId: string }>;
+  submit(
+    req: GenerationRequest,
+    apiKey: string,
+    proxyUrl?: string,
+  ): Promise<{ jobId: string }>;
   poll(jobId: string, apiKey: string, proxyUrl?: string): Promise<JobStatus>;
   cancel?(jobId: string, apiKey: string): Promise<void>;
 }

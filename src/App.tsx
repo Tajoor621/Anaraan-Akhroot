@@ -1,58 +1,259 @@
-import { useEffect, useState } from 'react';
-import { useSettings } from './stores/settings';
-
-type Tab = 'chat' | 'generate' | 'gallery' | 'settings';
+import { useEffect, useState } from "react";
+import AgeGate, { wipe } from "./AgeGate";
+import ProviderSetup from "./ProviderSetup";
+import { useSettings } from "./stores/settings";
+import { useLibrary } from "./stores/library";
+import { useCharacters } from "./stores/characters";
+import Chat from "./Chat";
+import Gallery, { Media } from "./Gallery";
+import { generate } from "./lib/generate";
+import { getProvider } from "./lib/providers/registry";
 
 export default function App() {
-  const { loaded, adultAttested, spicyMode, load } = useSettings();
-  const [tab, setTab] = useState<Tab>('generate');
-
-  useEffect(() => { load(); }, [load]);
-
-  if (!loaded) {
-    return (
-      <div className="min-h-dvh flex items-center justify-center bg-[#0A0A0B]">
-        <div className="text-center space-y-3">
-          <div className="text-3xl font-bold"><span className="gold">Spicy</span>Forge</div>
-          <p className="text-muted text-sm">Loading…</p>
-        </div>
-      </div>
-    );
-  }
-
-  if (!adultAttested) {
-    return (
-      <div className="min-h-dvh flex flex-col items-center justify-center bg-[#0A0A0B] p-6">
-        <div className="w-full max-w-md space-y-6 text-center">
-          <div className="text-4xl font-bold"><span className="gold">Spicy</span>Forge</div>
-          <p className="text-muted text-sm">Local-first AI companion · Image & Video · Mobile only</p>
-          <div className="bg-card rounded-2xl p-6 space-y-4 text-left">
-            <h2 className="text-xl font-semibold">Age verification</h2>
-            <p className="text-sm text-muted">This app is for adults only. Spicy content generation is the primary feature. You must be 18+.</p>
-          </div>
-          <p className="text-xs text-muted">Full AgeGate + passphrase + Generate/Chat/Gallery components are in the complete source. Enable GitHub Pages and the full app will be available after the remaining files are pushed.</p>
-        </div>
-      </div>
-    );
-  }
-
+  const s = useSettings();
+  const [failed, set] = useState(false);
+  useEffect(() => {
+    s.load().catch(() => set(true));
+  }, [s.load]);
   return (
-    <div className="min-h-dvh flex flex-col bg-[#0A0A0B]">
-      <header className="safe-pt px-4 py-3 flex items-center justify-between border-b border-[#1f1f23]">
-        <div className="font-bold text-lg"><span className="gold">Spicy</span>Forge</div>
-        <span className="text-xs px-2 py-1 rounded-full bg-gold/20 text-gold border border-gold/40">SPICY ON</span>
-      </header>
-      <main className="flex-1 overflow-y-auto px-4 py-4">
-        <h1 className="text-2xl font-semibold mb-4">Generate</h1>
-        <p className="text-muted text-sm">Repo is live. Remaining UI components (Chat, Gallery, Photo→Video, full AgeGate) are ready in the local build and will be pushed next.</p>
+    <>
+      <main>
+        {failed ? (
+          "Local storage unavailable. Enable browser storage and reload."
+        ) : !s.loaded ? (
+          "Opening…"
+        ) : !s.adultAttested || !s.sessionKey ? (
+          <AgeGate />
+        ) : (
+          <Studio />
+        )}
+        <footer>
+          Report or request takedown ·{" "}
+          <a href="mailto:reports@example.invalid">reports@example.invalid</a>{" "}
+          (placeholder)
+        </footer>
       </main>
-      <nav className="safe-pb border-t border-[#1f1f23]">
-        <div className="grid grid-cols-4 gap-1 px-2 py-2">
-          {(['generate','chat','gallery','settings'] as const).map((id) => (
-            <button key={id} onClick={() => setTab(id)} className={`py-2.5 rounded-xl text-sm font-medium ${tab === id ? 'bg-gold/15 text-gold' : 'text-muted'}`}>{id}</button>
-          ))}
-        </div>
+    </>
+  );
+}
+
+function Studio() {
+  const s = useSettings(),
+    { providers, refresh } = useLibrary();
+  const [tab, open] = useState("Generate"),
+    [video, mode] = useState(false),
+    [source, set] = useState<Blob>(),
+    [prompt, write] = useState(""),
+    [id, choose] = useState(""),
+    [consent, agree] = useState(false),
+    [busy, work] = useState(false),
+    [status, say] = useState("");
+  function draft(text: string, motion: boolean, blob?: Blob) {
+    open("Generate");
+    write(text);
+    mode(motion);
+    set(blob);
+    agree(false);
+    say("");
+    window.scrollTo(0, 0);
+  }
+  useEffect(() => {
+    void refresh();
+    void useCharacters.getState().load();
+    if (location.search.includes("unsupported"))
+      say("Share a JPEG, PNG or WebP image.");
+    if (location.search.includes("shared") && "caches" in window)
+      void (async () => {
+        const inbox = await caches.open("spicyforge-inbox");
+        const res = await inbox.match("./incoming");
+        if (res) {
+          draft("", true, await res.blob());
+          await inbox.delete("./incoming");
+        }
+        history.replaceState(null, "", location.pathname);
+      })();
+  }, [refresh]);
+  const options = providers.filter((p) =>
+    getProvider(p.id)?.capabilities.includes(video ? "i2v" : "t2i"),
+  );
+  const provider = options.find((p) => p.id === id) ?? options[0];
+  return (
+    <>
+      <header>
+        <h2>
+          <span className="gold">Spicy</span>Forge
+        </h2>
+        <small>SPICY {s.spicyMode ? "ON" : "OFF"}</small>
+      </header>
+      <h1>{tab}</h1>
+      {status && <p role="status">{status}</p>}
+      {tab === "Generate" && (
+        <section>
+          <div className="row">
+            <button aria-pressed={!video} onClick={() => draft(prompt, false)}>
+              Image
+            </button>
+            <button aria-pressed={video} onClick={() => draft(prompt, true)}>
+              Photo → Video
+            </button>
+          </div>
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (!provider || busy) return;
+              work(true);
+              say("Generating… Keep this window open.");
+              try {
+                await generate(
+                  provider,
+                  s.sessionKey!,
+                  prompt.trim(),
+                  s.spicyMode,
+                  consent,
+                  source,
+                );
+                say("Saved to Gallery");
+                open("Gallery");
+              } catch (error) {
+                say(
+                  error instanceof TypeError
+                    ? "Connection failed. Check internet and provider browser access (CORS)."
+                    : (error as Error).message,
+                );
+              } finally {
+                work(false);
+                agree(false);
+              }
+            }}
+          >
+            {video && (
+              <>
+                {source && <Media blob={source} />}
+                <label>
+                  {source?.type.startsWith("video")
+                    ? "Extend from the last frame · silent"
+                    : "Source photo"}
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    onChange={(e) => {
+                      set(e.target.files?.[0]);
+                      agree(false);
+                    }}
+                  />
+                </label>
+              </>
+            )}
+            <label>
+              {video ? "Motion prompt" : "Your prompt"}
+              <textarea
+                required
+                rows={5}
+                placeholder={
+                  video
+                    ? "Describe the movement and camera…"
+                    : "Describe your subject, lighting and style…"
+                }
+                value={prompt}
+                onChange={(e) => {
+                  write(e.target.value);
+                  agree(false);
+                }}
+              />
+            </label>
+            {provider ? (
+              <label>
+                Provider
+                <select
+                  value={provider.id}
+                  onChange={(e) => choose(e.target.value)}
+                >
+                  {options.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ) : (
+              <button type="button" onClick={() => open("Settings")}>
+                Add {video ? "a fal.ai or Replicate" : "a provider"} key →
+              </button>
+            )}
+            <label>
+              <input
+                type="checkbox"
+                checked={consent}
+                onChange={(e) => agree(e.target.checked)}
+              />
+              {video
+                ? " This is me or a consenting adult / AI-generated. "
+                : ""}
+              All people are clearly adults and consent to this use. My model
+              permits this request.
+            </label>
+            <p>
+              {s.spicyMode ? "Spicy enabled" : "Standard mode"} · Provider rules
+              apply. Sending uses your credits.
+            </p>
+            <button
+              className="primary"
+              disabled={
+                !provider || busy || !prompt.trim() || (video && !source)
+              }
+            >
+              {busy
+                ? "Generating…"
+                : source?.type.startsWith("video")
+                  ? "Extend video"
+                  : video
+                    ? "Animate photo"
+                    : "Generate image"}
+            </button>
+          </form>
+        </section>
+      )}
+      {tab === "Chat" && <Chat route={draft} />}
+      {tab === "Gallery" && (
+        <Gallery useSource={(blob) => draft("", true, blob)} />
+      )}
+      {tab === "Settings" && (
+        <section>
+          <label>
+            <input
+              type="checkbox"
+              checked={s.spicyMode}
+              onChange={(e) => s.setSpicyMode(e.target.checked)}
+            />{" "}
+            Spicy mode
+          </label>
+          <ProviderSetup />
+          <p>
+            Local WebGPU generation is coming later. Connect a provider to
+            generate now.
+          </p>
+          <button disabled={busy} onClick={() => location.reload()}>
+            Lock vault
+          </button>
+          <button disabled={busy} onClick={wipe}>
+            Erase all data
+          </button>
+        </section>
+      )}
+      <nav>
+        {["Generate", "Chat", "Gallery", "Settings"].map((name) => (
+          <button
+            key={name}
+            aria-pressed={tab === name}
+            onClick={() => {
+              open(name);
+              window.scrollTo(0, 0);
+            }}
+          >
+            {name}
+          </button>
+        ))}
       </nav>
-    </div>
+    </>
   );
 }

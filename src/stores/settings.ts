@@ -1,5 +1,5 @@
-import { create } from 'zustand';
-import { getSettings, saveSettings, type Settings } from '../lib/db';
+import { create } from "zustand";
+import { getSettings, saveSettings, type Settings } from "../lib/db";
 
 interface SettingsState extends Settings {
   loaded: boolean;
@@ -11,11 +11,11 @@ interface SettingsState extends Settings {
   setProxyUrl: (url: string) => Promise<void>;
 }
 
-export const useSettings = create<SettingsState>((set, get) => ({
-  id: 'app',
+export const useSettings = create<SettingsState>((set) => ({
+  id: "app",
   adultAttested: false,
   spicyMode: true,
-  theme: 'dark',
+  theme: "dark",
   loaded: false,
   sessionKey: null,
   load: async () => {

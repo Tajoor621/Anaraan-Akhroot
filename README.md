@@ -5,7 +5,7 @@ Local-first Spicy AI companion · Character vault · Chat · Text-to-image · Ph
 
 - **Spicy content generation is mandatory / default** after 18+ attestation.
 - **$0 operator cost**. Deploy free to GitHub Pages or Cloudflare Pages.
-- All data, keys, characters and media stay on the device (IndexedDB + WebCrypto).
+- IndexedDB stores the library on device. Generation sends the prompt, reference media and authorization directly to the chosen provider.
 - Hard client-side safety blocks for prohibited categories before any network call.
 
 ## Features (current)
@@ -15,14 +15,14 @@ Local-first Spicy AI companion · Character vault · Chat · Text-to-image · Ph
 | 18+ Age gate + passphrase key vault | ✅ |
 | Spicy mode (default ON) | ✅ |
 | Provider key entry + ToS acknowledgment | ✅ |
-| Text → Image (BYOK) | ✅ (adapter skeleton – tune endpoint to your provider) |
-| Photo → Video | ✅ (UI + flow; requires i2v-capable key) |
+| Text → Image (BYOK) | Venice, fal.ai, Replicate |
+| Photo → Video | fal.ai or Replicate with browser API access |
 | Character vault | ✅ |
 | Per-character chat memory | ✅ |
 | Gallery (search, favorites, export JSON) | ✅ |
 | Local safety pre-flight | ✅ |
 | PWA install + offline shell + Share Target meta | ✅ |
-| Video extend / full WebCodecs stitch | 🚧 stub |
+| Video extend | Canvas + MediaRecorder, silent output |
 | Local WebGPU (Diffusers.js) | 🚧 stub |
 | Streaming LLM chat adapter | 🚧 placeholder replies |
 
@@ -34,7 +34,7 @@ Local-first Spicy AI companion · Character vault · Chat · Text-to-image · Ph
 4. On your phone open `https://tajoor621.github.io/spicyforge/` → **Add to Home Screen**.
 
 ```bash
-npm install
+npm ci
 npm run dev
 GITHUB_PAGES=true npm run build
 ```
@@ -46,7 +46,7 @@ GITHUB_PAGES=true npm run build
 | Hosting (GitHub Pages / Cloudflare Pages) | $0 |
 | Optional CORS Worker | $0 (free tier) |
 | Database / keys / gallery | $0 (on device) |
-| Generation | Paid by user’s own API keys or local WebGPU |
+| Generation | Paid by user’s own API keys (WebGPU is planned) |
 
 ## Safety & ToS
 
@@ -56,3 +56,17 @@ GITHUB_PAGES=true npm run build
 - Free tiers frequently ban adult content — use paid BYOK accounts that allow it.
 
 MIT. Generated media and API keys belong to the user.
+
+## Mobile operation
+
+Open the URL online once and let the service worker install. Use Chrome’s Install app on Android or Safari’s Share → Add to Home Screen on iPhone. Offline access covers the shell, vault, local chat and gallery. Network generation requires a compatible account, model, credits and browser CORS support for both API and output downloads. There is no relay. Keep the window open. Visibility changes resume polling within a session, but closing or reloading loses the job handle. Check the provider dashboard before retrying a charged request.
+
+Use Settings to accept provider terms and store a key. Review the selected model’s policy before generation. Paid access alone does not grant adult content rights. Spicy mode selects the Venice model and safe mode setting. Other adapters retain provider defaults. Edit Venice endpoint and payload in src/lib/providers/venice.ts and queue model paths in remote.ts. No provider policy override is guaranteed.
+
+On supporting installed Android browsers, share a JPEG, PNG or WebP into Photo → Video. A temporary local Cache Storage entry holds the latest share until unlock. On iOS choose a file in the app. Extend uses the last frame and records both clips in real time without sound. Device codecs, memory and autoplay restrictions can prevent stitching. The individual clips remain available. Gallery JSON includes base64 media, so filter large exports first.
+
+Only provider secrets are encrypted at rest. The passphrase cannot be reset without wiping data. Chat drafts include recent messages for review. The append-only audit records local blocked prompt snippets and is cleared by a full wipe. Device owners can modify browser storage. Keyword checks and attestations cannot independently verify identity, consent, age or image contents. Replace the reporting placeholder before public operation.
+
+## Smoke test
+
+Run the Pages build and start `GITHUB_PAGES=true npm run preview`. With Playwright and Chromium installed, run `node tests/mobile.cjs`. Set CHROMIUM_PATH for a system browser and TEST_VIDEO to a short local WebM file to include video extension. The test mocks provider requests.

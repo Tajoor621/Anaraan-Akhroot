@@ -1,9 +1,9 @@
-import { defineConfig } from 'vite'
-import react from '@vitejs/plugin-react'
-import { VitePWA } from 'vite-plugin-pwa'
-import tailwindcss from '@tailwindcss/vite'
+import { defineConfig } from "vite";
+import react from "@vitejs/plugin-react";
+import { VitePWA } from "vite-plugin-pwa";
+import tailwindcss from "@tailwindcss/vite";
 
-const base = process.env.GITHUB_PAGES === 'true' ? '/spicyforge/' : '/'
+const base = process.env.GITHUB_PAGES === "true" ? "/spicyforge/" : "/";
 
 export default defineConfig({
   base,
@@ -11,29 +11,67 @@ export default defineConfig({
     react(),
     tailwindcss(),
     VitePWA({
-      registerType: 'autoUpdate',
-      includeAssets: ['favicon.ico', 'icons/*.png', 'offline.html'],
+      registerType: "autoUpdate",
+      includeAssets: ["icons/*.png", "offline.html"],
       manifest: {
-        name: 'SpicyForge',
-        short_name: 'SpicyForge',
-        description: 'Local-first Spicy AI companion, image & video generation for mobile',
-        theme_color: '#C6A15B',
-        background_color: '#0A0A0B',
-        display: 'standalone',
-        orientation: 'portrait-primary',
+        name: "SpicyForge",
+        short_name: "SpicyForge",
+        description:
+          "Local-first Spicy AI companion, image & video generation for mobile",
+        theme_color: "#C6A15B",
+        background_color: "#0A0A0B",
+        display: "standalone",
+        orientation: "portrait-primary",
         start_url: base,
+        id: base,
+        lang: "en",
+        dir: "ltr",
+        categories: ["entertainment", "photo"],
+        display_override: ["standalone", "browser"],
+        prefer_related_applications: false,
+        shortcuts: [
+          {
+            name: "Generate",
+            url: base + "?generate",
+            icons: [{ src: "icons/icon-192.png", sizes: "192x192" }],
+          },
+        ],
+        share_target: {
+          action: base + "share",
+          method: "POST",
+          enctype: "multipart/form-data",
+          params: {
+            files: [
+              {
+                name: "photo",
+                accept: ["image/jpeg", "image/png", "image/webp"],
+              },
+            ],
+          },
+        },
         scope: base,
         icons: [
-          { src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any maskable' },
-          { src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any maskable' }
-        ]
+          {
+            src: "icons/icon-192.png",
+            sizes: "192x192",
+            type: "image/png",
+            purpose: "any maskable",
+          },
+          {
+            src: "icons/icon-512.png",
+            sizes: "512x512",
+            type: "image/png",
+            purpose: "any maskable",
+          },
+        ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
-        navigateFallback: 'index.html'
+        importScripts: ["share.js"],
+        globPatterns: ["**/*.{js,css,html,ico,png,svg,woff2}"],
+        navigateFallback: "index.html",
       },
-      devOptions: { enabled: true }
-    })
+      devOptions: { enabled: true },
+    }),
   ],
-  build: { target: 'esnext', sourcemap: true }
-})
+  build: { target: "es2022", sourcemap: true },
+});

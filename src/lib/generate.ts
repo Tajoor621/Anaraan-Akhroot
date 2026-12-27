@@ -1,0 +1,116 @@
+import { getDB, type Asset, type ProviderKey, logAudit } from "./db";
+import { decrypt } from "./crypto";
+import { getProvider } from "./providers/registry";
+import { preflight } from "./safety";
+import { lastFrame, stitch } from "./video";
+import { useLibrary } from "../stores/library";
+
+function wait() {
+  return new Promise<void>((resolve) => {
+    function resume() {
+      if (document.hidden) return;
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", resume);
+      resolve();
+    }
+    const timer = setTimeout(resume, 4000);
+    document.addEventListener("visibilitychange", resume);
+  });
+}
+export async function generate(
+  provider: ProviderKey,
+  key: CryptoKey,
+  prompt: string,
+  spicy: boolean,
+  consent: boolean,
+  source?: Blob,
+) {
+  const check = await preflight(prompt);
+  if (!check.ok) throw Error(check.reason);
+  if (!consent) {
+    await logAudit("Missing consent", prompt);
+    throw Error("Confirm adulthood and consent before generating.");
+  }
+  const adapter = getProvider(provider.id)!;
+  const capability = source ? "i2v" : "t2i";
+  if (!adapter.capabilities.includes(capability))
+    throw Error("Select a compatible key");
+  const extend = source?.type.startsWith("video/");
+  const refImageBlob = extend ? await lastFrame(source!) : source;
+  if (refImageBlob && !/^image\/(jpeg|png|webp)$/.test(refImageBlob.type))
+    throw Error("Choose JPEG, PNG or WebP");
+  const token = await decrypt(provider.keyCiphertext, key);
+  let lock: WakeLockSentinel | undefined;
+  let active = true;
+  async function wake() {
+    if (!document.hidden && navigator.wakeLock) {
+      const next = await navigator.wakeLock
+        .request("screen")
+        .catch(() => undefined);
+      if (active) lock = next;
+      else await next?.release();
+    }
+  }
+  document.addEventListener("visibilitychange", wake);
+  void wake();
+  try {
+    const { jobId } = await adapter.submit(
+      { prompt, spicy, capability, refImageBlob },
+      token,
+    );
+    for (let i = 0; i < 300; i++) {
+      const result = await adapter.poll(jobId, token);
+      if (result.state === "failed")
+        throw Error("Provider failed. Check content rules and credits.");
+      if (result.state !== "done") {
+        await wait();
+        continue;
+      }
+      const url = result.assetUrl!;
+      if (!/^(https:\/\/|data:image\/)/.test(url))
+        throw Error("Invalid media URL");
+      const response = await fetch(url, {
+        cache: "no-store",
+        credentials: "omit",
+      });
+      if (!response.ok) throw Error("Media download failed");
+      const blob = await response.blob();
+      const kind = source ? "video" : "image";
+      if (!blob.size || !blob.type.startsWith(kind + "/"))
+        throw Error("Unexpected media type");
+      const db = await getDB();
+      const save = async (blob: Blob, tags: string[]) => {
+        const asset: Asset = {
+          id: crypto.randomUUID(),
+          ts: Date.now(),
+          blob,
+          tags,
+          kind,
+          mime: blob.type,
+          prompt,
+          spicy,
+          provider: provider.id,
+          model: capability,
+        };
+        await db.add("assets", asset);
+        await useLibrary.getState().refresh();
+      };
+      await save(blob, []);
+      if (extend) {
+        try {
+          await save(await stitch(source!, blob), ["extended"]);
+        } catch {
+          throw Error(
+            "New clip saved separately. Stitching failed on this device.",
+          );
+        }
+      }
+      return;
+    }
+    throw Error("Polling timed out. Check your provider before retrying.");
+  } finally {
+    active = false;
+    document.removeEventListener("visibilitychange", wake);
+    await lock?.release();
+  }
+}
