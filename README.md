@@ -70,3 +70,16 @@ Only provider secrets are encrypted at rest. The passphrase cannot be reset with
 ## Smoke test
 
 Run the Pages build and start `GITHUB_PAGES=true npm run preview`. With Playwright and Chromium installed, run `node tests/mobile.cjs`. Set CHROMIUM_PATH for a system browser and TEST_VIDEO to a short local WebM file to include video extension. The test mocks provider requests.
+
+## $0 Remix workflow
+
+Choose Generate → Remix · $0, select a consenting adult or fictional adult photo, confirm consent, choose an effect and save to Gallery. Tap Download on an individual result or Remix on a saved image. No API key, remote processing, tokens or model downloads are needed. Spicy mode selects the After dark palette. Switch it off for Golden hour.
+
+- Floral sticker creates a transparent square PNG with a circular crop and petal border.
+- Fashion collage combines three crops of one photo into a vertical print.
+- Comic video applies ink edges, halftones, color quantization and animated speed lines.
+- Live photo records a slow zoom and moving lights.
+
+Videos are four-second silent canvas recordings in a browser-selected format. Keep the page visible. These are local effects, not AI synthesis or subject motion. The existing AI modes still use provider credits. The design follows the public feature descriptions of [AI Siren](https://play.google.com/store/apps/details?id=com.zdtqsx.siren). No private or subscription features were verified.
+
+Run `node tests/remix.cjs` with the smoke test prerequisites to exercise all effects offline.

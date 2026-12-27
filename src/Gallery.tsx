@@ -19,7 +19,9 @@ export function Media({ blob }: { blob: Blob }) {
 }
 export default function Gallery({
   useSource,
+  remix,
 }: {
+  remix: (blob: Blob) => void;
   useSource: (blob: Blob) => void;
 }) {
   const { assets, refresh } = useLibrary();
@@ -99,6 +101,26 @@ export default function Gallery({
         <article key={a.id}>
           <Media blob={a.blob} />
           <p>{a.prompt}</p>
+          <div className="row">
+            {a.kind === "image" && (
+              <button onClick={() => remix(a.blob)}>Remix · $0</button>
+            )}
+            <button
+              onClick={() => {
+                const link = document.createElement("a");
+                link.href = URL.createObjectURL(a.blob);
+                link.download =
+                  "SpicyForge-" +
+                  a.ts +
+                  "." +
+                  a.mime.split("/")[1].split(";")[0];
+                link.click();
+                setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+              }}
+            >
+              Download
+            </button>
+          </div>
           <input
             aria-label="Tags"
             placeholder="Tags, comma separated"

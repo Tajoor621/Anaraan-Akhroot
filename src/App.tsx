@@ -1,3 +1,4 @@
+import Remix from "./Remix";
 import { useEffect, useState } from "react";
 import AgeGate, { wipe } from "./AgeGate";
 import ProviderSetup from "./ProviderSetup";
@@ -40,6 +41,7 @@ export default function App() {
 function Studio() {
   const s = useSettings(),
     { providers, refresh } = useLibrary();
+  const [local, showLocal] = useState(false);
   const [tab, open] = useState("Generate"),
     [video, mode] = useState(false),
     [source, set] = useState<Blob>(),
@@ -49,6 +51,7 @@ function Studio() {
     [busy, work] = useState(false),
     [status, say] = useState("");
   function draft(text: string, motion: boolean, blob?: Blob) {
+    showLocal(false);
     open("Generate");
     write(text);
     mode(motion);
@@ -90,132 +93,163 @@ function Studio() {
       {tab === "Generate" && (
         <section>
           <div className="row">
-            <button aria-pressed={!video} onClick={() => draft(prompt, false)}>
+            <button
+              aria-pressed={!local && !video}
+              onClick={() => draft(prompt, false)}
+            >
               Image
             </button>
-            <button aria-pressed={video} onClick={() => draft(prompt, true)}>
+            <button
+              aria-pressed={!local && video}
+              onClick={() => draft(prompt, true)}
+            >
               Photo → Video
             </button>
+            <button
+              aria-pressed={local}
+              onClick={() => {
+                showLocal(true);
+                say("");
+              }}
+            >
+              Remix · $0
+            </button>
           </div>
-          <form
-            onSubmit={async (e) => {
-              e.preventDefault();
-              if (!provider || busy) return;
-              work(true);
-              say("Generating… Keep this window open.");
-              try {
-                await generate(
-                  provider,
-                  s.sessionKey!,
-                  prompt.trim(),
-                  s.spicyMode,
-                  consent,
-                  source,
-                );
+          {local ? (
+            <Remix
+              initial={source?.type.startsWith("image/") ? source : undefined}
+              done={() => {
                 say("Saved to Gallery");
                 open("Gallery");
-              } catch (error) {
-                say(
-                  error instanceof TypeError
-                    ? "Connection failed. Check internet and provider browser access (CORS)."
-                    : (error as Error).message,
-                );
-              } finally {
-                work(false);
-                agree(false);
-              }
-            }}
-          >
-            {video && (
-              <>
-                {source && <Media blob={source} />}
-                <label>
-                  {source?.type.startsWith("video")
-                    ? "Extend from the last frame · silent"
-                    : "Source photo"}
-                  <input
-                    type="file"
-                    accept="image/jpeg,image/png,image/webp"
-                    onChange={(e) => {
-                      set(e.target.files?.[0]);
-                      agree(false);
-                    }}
-                  />
-                </label>
-              </>
-            )}
-            <label>
-              {video ? "Motion prompt" : "Your prompt"}
-              <textarea
-                required
-                rows={5}
-                placeholder={
-                  video
-                    ? "Describe the movement and camera…"
-                    : "Describe your subject, lighting and style…"
-                }
-                value={prompt}
-                onChange={(e) => {
-                  write(e.target.value);
+              }}
+            />
+          ) : (
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                if (!provider || busy) return;
+                work(true);
+                say("Generating… Keep this window open.");
+                try {
+                  await generate(
+                    provider,
+                    s.sessionKey!,
+                    prompt.trim(),
+                    s.spicyMode,
+                    consent,
+                    source,
+                  );
+                  say("Saved to Gallery");
+                  open("Gallery");
+                } catch (error) {
+                  say(
+                    error instanceof TypeError
+                      ? "Connection failed. Check internet and provider browser access (CORS)."
+                      : (error as Error).message,
+                  );
+                } finally {
+                  work(false);
                   agree(false);
-                }}
-              />
-            </label>
-            {provider ? (
-              <label>
-                Provider
-                <select
-                  value={provider.id}
-                  onChange={(e) => choose(e.target.value)}
-                >
-                  {options.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            ) : (
-              <button type="button" onClick={() => open("Settings")}>
-                Add {video ? "a fal.ai or Replicate" : "a provider"} key →
-              </button>
-            )}
-            <label>
-              <input
-                type="checkbox"
-                checked={consent}
-                onChange={(e) => agree(e.target.checked)}
-              />
-              {video
-                ? " This is me or a consenting adult / AI-generated. "
-                : ""}
-              All people are clearly adults and consent to this use. My model
-              permits this request.
-            </label>
-            <p>
-              {s.spicyMode ? "Spicy enabled" : "Standard mode"} · Provider rules
-              apply. Sending uses your credits.
-            </p>
-            <button
-              className="primary"
-              disabled={
-                !provider || busy || !prompt.trim() || (video && !source)
-              }
+                }
+              }}
             >
-              {busy
-                ? "Generating…"
-                : source?.type.startsWith("video")
-                  ? "Extend video"
-                  : video
-                    ? "Animate photo"
-                    : "Generate image"}
-            </button>
-          </form>
+              {video && (
+                <>
+                  {source && <Media blob={source} />}
+                  <label>
+                    {source?.type.startsWith("video")
+                      ? "Extend from the last frame · silent"
+                      : "Source photo"}
+                    <input
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      onChange={(e) => {
+                        set(e.target.files?.[0]);
+                        agree(false);
+                      }}
+                    />
+                  </label>
+                </>
+              )}
+              <label>
+                {video ? "Motion prompt" : "Your prompt"}
+                <textarea
+                  required
+                  rows={5}
+                  placeholder={
+                    video
+                      ? "Describe the movement and camera…"
+                      : "Describe your subject, lighting and style…"
+                  }
+                  value={prompt}
+                  onChange={(e) => {
+                    write(e.target.value);
+                    agree(false);
+                  }}
+                />
+              </label>
+              {provider ? (
+                <label>
+                  Provider
+                  <select
+                    value={provider.id}
+                    onChange={(e) => choose(e.target.value)}
+                  >
+                    {options.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ) : (
+                <button type="button" onClick={() => open("Settings")}>
+                  Add {video ? "a fal.ai or Replicate" : "a provider"} key →
+                </button>
+              )}
+              <label>
+                <input
+                  type="checkbox"
+                  checked={consent}
+                  onChange={(e) => agree(e.target.checked)}
+                />
+                {video
+                  ? " This is me or a consenting adult / AI-generated. "
+                  : ""}
+                All people are clearly adults and consent to this use. My model
+                permits this request.
+              </label>
+              <p>
+                {s.spicyMode ? "Spicy enabled" : "Standard mode"} · Provider
+                rules apply. Sending uses your credits.
+              </p>
+              <button
+                className="primary"
+                disabled={
+                  !provider || busy || !prompt.trim() || (video && !source)
+                }
+              >
+                {busy
+                  ? "Generating…"
+                  : source?.type.startsWith("video")
+                    ? "Extend video"
+                    : video
+                      ? "Animate photo"
+                      : "Generate image"}
+              </button>
+            </form>
+          )}
         </section>
       )}
       {tab === "Chat" && <Chat route={draft} />}
       {tab === "Gallery" && (
-        <Gallery useSource={(blob) => draft("", true, blob)} />
+        <Gallery
+          remix={(blob) => {
+            draft("", true, blob);
+            showLocal(true);
+          }}
+          useSource={(blob) => draft("", true, blob)}
+        />
       )}
       {tab === "Settings" && (
         <section>
