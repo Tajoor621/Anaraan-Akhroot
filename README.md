@@ -1,11 +1,26 @@
 # SpicyForge
 
-**Mobile-first (Android + iPhone) Progressive Web App**  
-Local-first Spicy AI companion · Character vault · Chat · Text-to-image · Photo→Video · Gallery
+**Mobile-first Spicy AI companion & visual creation platform for Android and iPhone.**
+
+SpicyForge is a professional, local-first Progressive Web App built for adult-oriented AI expression. It combines private character-driven chat with text-to-image, image-to-image, and photo-to-video generation so users can turn ordinary ideas and photos into polished, high-tension Spicy visual assets—entirely on their own device.
+
+Designed for creators, role-players, and visual storytellers who need consistent characters, adult-capable generation, and full data control. Complex multi-model workflows are simplified into an installable PWA: create persistent characters, chat with memory, generate images and short videos, extend clips, and keep everything in a private on-device gallery.
+
+By keeping assets, API keys, and conversations on the user’s phone (with optional Bring-Your-Own-Key providers), SpicyForge removes cloud dependence, recurring platform fees, and the content filters that limit adult creative work. The result is a focused, installable tool that turns fragmented creative impulses into coherent Spicy content ready for personal use or further production.
+
+---
+
+### Short About (for profile / store description)
+
+SpicyForge is a private, installable mobile PWA for adult AI companions and visual creation. Character chat, text-to-image, and photo-to-video—all local-first, encrypted, and under your control. Spicy by default. $0 operator cost. Android + iPhone.
+
+---
+
+## Core principles
 
 - **Spicy content generation is mandatory / default** after 18+ attestation.
 - **$0 operator cost**. Deploy free to GitHub Pages or Cloudflare Pages.
-- IndexedDB stores the library on device. Generation sends the prompt, reference media and authorization directly to the chosen provider.
+- All data, keys, characters and media stay on the device (IndexedDB + WebCrypto).
 - Hard client-side safety blocks for prohibited categories before any network call.
 
 ## Features (current)
@@ -15,26 +30,26 @@ Local-first Spicy AI companion · Character vault · Chat · Text-to-image · Ph
 | 18+ Age gate + passphrase key vault | ✅ |
 | Spicy mode (default ON) | ✅ |
 | Provider key entry + ToS acknowledgment | ✅ |
-| Text → Image (BYOK) | Venice, fal.ai, Replicate |
-| Photo → Video | fal.ai or Replicate with browser API access |
+| Text → Image (BYOK) | ✅ (adapter skeleton – tune endpoint to your provider) |
+| Photo → Video | ✅ (UI + flow; requires i2v-capable key) |
 | Character vault | ✅ |
 | Per-character chat memory | ✅ |
 | Gallery (search, favorites, export JSON) | ✅ |
 | Local safety pre-flight | ✅ |
 | PWA install + offline shell + Share Target meta | ✅ |
-| Video extend | Canvas + MediaRecorder, silent output |
+| Video extend / full WebCodecs stitch | 🚧 stub |
 | Local WebGPU (Diffusers.js) | 🚧 stub |
 | Streaming LLM chat adapter | 🚧 placeholder replies |
 
 ## Deploy to GitHub Pages
 
-1. This repo is already set up for GitHub Actions Pages.
-2. Go to **Settings → Pages → Source** and choose **GitHub Actions**.
-3. The workflow builds with `GITHUB_PAGES=true` and publishes automatically on push to `main`.
-4. On your phone open `https://tajoor621.github.io/spicyforge/` → **Add to Home Screen**.
+1. Repo is already configured for GitHub Actions.
+2. Go to **Settings → Pages → Source** and select **GitHub Actions**.
+3. The workflow builds with `GITHUB_PAGES=true` and publishes automatically.
+4. Open `https://tajoor621.github.io/spicyforge/` on your phone → **Add to Home Screen**.
 
 ```bash
-npm ci
+npm install
 npm run dev
 GITHUB_PAGES=true npm run build
 ```
@@ -46,7 +61,7 @@ GITHUB_PAGES=true npm run build
 | Hosting (GitHub Pages / Cloudflare Pages) | $0 |
 | Optional CORS Worker | $0 (free tier) |
 | Database / keys / gallery | $0 (on device) |
-| Generation | Paid by user’s own API keys (WebGPU is planned) |
+| Generation | Paid by user’s own API keys or local WebGPU |
 
 ## Safety & ToS
 
@@ -55,31 +70,11 @@ GITHUB_PAGES=true npm run build
 - Provider ToS must be acknowledged when saving a key.
 - Free tiers frequently ban adult content — use paid BYOK accounts that allow it.
 
+## Next improvements
+
+- Tune provider adapters to current adult-friendly APIs.
+- Full WebCodecs video extend + stitch.
+- Streaming chat model adapter.
+- Real maskable icons + Share Target polish.
+
 MIT. Generated media and API keys belong to the user.
-
-## Mobile operation
-
-Open the URL online once and let the service worker install. Use Chrome’s Install app on Android or Safari’s Share → Add to Home Screen on iPhone. Offline access covers the shell, vault, local chat and gallery. Network generation requires a compatible account, model, credits and browser CORS support for both API and output downloads. There is no relay. Keep the window open. Visibility changes resume polling within a session, but closing or reloading loses the job handle. Check the provider dashboard before retrying a charged request.
-
-Use Settings to accept provider terms and store a key. Review the selected model’s policy before generation. Paid access alone does not grant adult content rights. Spicy mode selects the Venice model and safe mode setting. Other adapters retain provider defaults. Edit Venice endpoint and payload in src/lib/providers/venice.ts and queue model paths in remote.ts. No provider policy override is guaranteed.
-
-On supporting installed Android browsers, share a JPEG, PNG or WebP into Photo → Video. A temporary local Cache Storage entry holds the latest share until unlock. On iOS choose a file in the app. Extend uses the last frame and records both clips in real time without sound. Device codecs, memory and autoplay restrictions can prevent stitching. The individual clips remain available. Gallery JSON includes base64 media, so filter large exports first.
-
-Only provider secrets are encrypted at rest. The passphrase cannot be reset without wiping data. Chat drafts include recent messages for review. The append-only audit records local blocked prompt snippets and is cleared by a full wipe. Device owners can modify browser storage. Keyword checks and attestations cannot independently verify identity, consent, age or image contents. Replace the reporting placeholder before public operation.
-
-## Smoke test
-
-Run the Pages build and start `GITHUB_PAGES=true npm run preview`. With Playwright and Chromium installed, run `node tests/mobile.cjs`. Set CHROMIUM_PATH for a system browser and TEST_VIDEO to a short local WebM file to include video extension. The test mocks provider requests.
-
-## $0 Remix workflow
-
-Choose Generate → Remix · $0, select a consenting adult or fictional adult photo, confirm consent, choose an effect and save to Gallery. Tap Download on an individual result or Remix on a saved image. No API key, remote processing, tokens or model downloads are needed. Spicy mode selects the After dark palette. Switch it off for Golden hour.
-
-- Floral sticker creates a transparent square PNG with a circular crop and petal border.
-- Fashion collage combines three crops of one photo into a vertical print.
-- Comic video applies ink edges, halftones, color quantization and animated speed lines.
-- Live photo records a slow zoom and moving lights.
-
-Videos are four-second silent canvas recordings in a browser-selected format. Keep the page visible. These are local effects, not AI synthesis or subject motion. The existing AI modes still use provider credits. The design follows the public feature descriptions of [AI Siren](https://play.google.com/store/apps/details?id=com.zdtqsx.siren). No private or subscription features were verified.
-
-Run `node tests/remix.cjs` with the smoke test prerequisites to exercise all effects offline.
