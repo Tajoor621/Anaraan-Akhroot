@@ -28,12 +28,17 @@ export default function Gallery({
   const [q, search] = useState(""),
     [filter, set] = useState("All"),
     [selected, pick] = useState<string[]>([]);
+  const [project, selectProject] = useState("");
+  const projects = Array.from(
+    new Set(assets.map((a) => a.project).filter(Boolean)),
+  );
   const visible = assets.filter(
     (a) =>
+      (!project || a.project === project) &&
       (filter === "All" ||
         filter === a.kind ||
         (filter === "Favorites" && a.favorite)) &&
-      [a.prompt, a.provider, ...a.tags]
+      [a.prompt, a.project, a.provider, ...a.tags]
         .join(" ")
         .toLowerCase()
         .includes(q.toLowerCase()),
@@ -44,6 +49,16 @@ export default function Gallery({
   }
   return (
     <section>
+      <select
+        aria-label="Filter projects"
+        value={project}
+        onChange={(e) => selectProject(e.target.value)}
+      >
+        <option value="">All projects</option>
+        {projects.map((name) => (
+          <option key={name}>{name}</option>
+        ))}
+      </select>
       <input
         type="search"
         placeholder="Search prompts, tags or providers"
@@ -102,8 +117,29 @@ export default function Gallery({
           <Media blob={a.blob} />
           <p>{a.prompt}</p>
           <div className="row">
-            {a.kind === "image" && (
-              <button onClick={() => remix(a.blob)}>Remix · $0</button>
+            <button onClick={() => remix(a.blob)}>Remix · $0</button>
+            {typeof navigator.share === "function" && (
+              <button
+                onClick={async () => {
+                  const type = a.mime.split(";")[0];
+                  const file = new File(
+                    [a.blob],
+                    "SpicyForge-" + a.ts + "." + type.split("/")[1],
+                    { type },
+                  );
+                  try {
+                    if (!navigator.canShare?.({ files: [file] })) throw Error();
+                    await navigator.share({ files: [file] });
+                  } catch (err) {
+                    if ((err as Error).name !== "AbortError")
+                      alert(
+                        "This device cannot share this format. Use Download.",
+                      );
+                  }
+                }}
+              >
+                Share
+              </button>
             )}
             <button
               onClick={() => {
@@ -121,6 +157,19 @@ export default function Gallery({
               Download
             </button>
           </div>
+          <input
+            aria-label="Project"
+            placeholder="Assign project name"
+            maxLength={60}
+            defaultValue={a.project}
+            onBlur={async (e) => {
+              const name = e.currentTarget.value.trim();
+              if (name !== (a.project ?? "")) {
+                await update({ ...a, project: name });
+                if (project) selectProject("");
+              }
+            }}
+          />
           <input
             aria-label="Tags"
             placeholder="Tags, comma separated"

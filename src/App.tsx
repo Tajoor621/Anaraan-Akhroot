@@ -117,7 +117,7 @@ function Studio() {
           </div>
           {local ? (
             <Remix
-              initial={source?.type.startsWith("image/") ? source : undefined}
+              initial={source}
               done={() => {
                 say("Saved to Gallery");
                 open("Gallery");

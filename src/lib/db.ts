@@ -27,6 +27,7 @@ export interface Session {
 }
 
 export interface Asset {
+  project?: string;
   id: string;
   blob: Blob;
   kind: "image" | "video";

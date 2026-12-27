@@ -78,3 +78,14 @@ GITHUB_PAGES=true npm run build
 - Real maskable icons + Share Target polish.
 
 MIT. Generated media and API keys belong to the user.
+
+## Offline HD studio
+
+Open Generate → Remix · $0 → HD portrait. Choose a clearly adult, consenting subject, confirm permission, select a lighting template and tap the face in the preview. Adjust the radius to keep the tint outside that region. The circle is stationary, so allow room for motion in a clip. Natural HD leaves the entire frame untinted. Spicy mode adds Velvet dusk and Neon lounge.
+
+- Photos retain their framing and export to PNG at up to 3840 pixels on the long edge. Select a limit at least as large as the original to avoid downsampling. Low resolution sources stay at their original size.
+- Videos use browser recording, up to 1920 pixels on the long edge and 30 seconds, silent and re-encoded. Format and performance depend on the device. Keep the page visible.
+- Assign project names in Gallery, filter by project, download, or use Share on supported phones. Only share with permission. Exports may contain sensitive material.
+- The local studio uses Canvas effects, not identity recognition or generative AI. It does not reconstruct missing facial details. BYOK generation sends prompts and reference media to the provider and can incur charges. Only the stored API keys are encrypted by the vault.
+
+Run the production preview at /spicyforge/ with GITHUB_PAGES=true. With Playwright and Chromium installed, run node tests/portrait.cjs and node tests/remix.cjs. Set TEST_VIDEO to a short local WebM to exercise video processing.
