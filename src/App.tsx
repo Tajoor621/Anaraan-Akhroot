@@ -1,3 +1,4 @@
+import { pollinationsProvider } from "./lib/providers/pollinations";
 import Remix from "./Remix";
 import { useEffect, useState } from "react";
 import AgeGate, { wipe } from "./AgeGate";
@@ -76,9 +77,10 @@ function Studio() {
         history.replaceState(null, "", location.pathname);
       })();
   }, [refresh]);
-  const options = providers.filter((p) =>
+  const saved = providers.filter((p) =>
     getProvider(p.id)?.capabilities.includes(video ? "i2v" : "t2i"),
   );
+  const options = video ? saved : [...saved, pollinationsProvider];
   const provider = options.find((p) => p.id === id) ?? options[0];
   return (
     <>
@@ -193,7 +195,10 @@ function Studio() {
                   Provider
                   <select
                     value={provider.id}
-                    onChange={(e) => choose(e.target.value)}
+                    onChange={(e) => {
+                      choose(e.target.value);
+                      agree(false);
+                    }}
                   >
                     {options.map((p) => (
                       <option key={p.id} value={p.id}>
@@ -207,6 +212,27 @@ function Studio() {
                   Add {video ? "a fal.ai or Replicate" : "a provider"} key →
                 </button>
               )}
+              {provider === pollinationsProvider && (
+                <>
+                  <p>
+                    Free online generation · 768 × 768. Pollinations receives
+                    your prompt in the URL and may log it. Avoid private
+                    details. Safe filtering requested even in Spicy mode. Adult
+                    content and availability are not guaranteed.
+                  </p>
+                  <label>
+                    <input required type="checkbox" key="classic-terms" /> I
+                    accept the{" "}
+                    <a
+                      href={pollinationsProvider.tosUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      Pollinations terms ↗
+                    </a>
+                  </label>
+                </>
+              )}
               <label>
                 <input
                   type="checkbox"
@@ -219,10 +245,12 @@ function Studio() {
                 All people are clearly adults and consent to this use. My model
                 permits this request.
               </label>
-              <p>
-                {s.spicyMode ? "Spicy enabled" : "Standard mode"} · Provider
-                rules apply. Sending uses your credits.
-              </p>
+              {provider !== pollinationsProvider && (
+                <p>
+                  {s.spicyMode ? "Spicy enabled" : "Standard mode"} · Provider
+                  rules apply. Sending uses your credits.
+                </p>
+              )}
               <button
                 className="primary"
                 disabled={

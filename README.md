@@ -89,3 +89,9 @@ Open Generate → Remix · $0 → HD portrait. Choose a clearly adult, consentin
 - The local studio uses Canvas effects, not identity recognition or generative AI. It does not reconstruct missing facial details. BYOK generation sends prompts and reference media to the provider and can incur charges. Only the stored API keys are encrypted by the vault.
 
 Run the production preview at /spicyforge/ with GITHUB_PAGES=true. With Playwright and Chromium installed, run node tests/portrait.cjs and node tests/remix.cjs. Set TEST_VIDEO to a short local WebM to exercise video processing.
+
+## Pollinations Classic
+
+Choose Generate → Image → Free · Pollinations Classic (no key). Review the provider terms and confirm consent before sending. Classic uses the online image.pollinations.ai endpoint at 768 × 768 by default. No account, operator token or paid fallback is configured. Capacity is limited. The separate gen.pollinations.ai endpoint requires authentication.
+
+Prompts are sent in the request URL and may be logged or embedded in image metadata. Avoid sensitive details. The app requests private and safe processing even in Spicy mode. Provider policies and filtering apply. For offline effects use Remix instead. Run node tests/pollinations.cjs with the Chromium preview setup above to test the integration with simulated responses.

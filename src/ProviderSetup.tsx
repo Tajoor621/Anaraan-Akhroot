@@ -41,7 +41,9 @@ export default function ProviderSetup() {
           onChange={(e) => select(e.target.value)}
         >
           {listProviders()
-            .filter((p) => p.id !== "local-webgpu")
+            .filter(
+              (p) => p.id !== "local-webgpu" && p.id !== "pollinations-free",
+            )
             .map((p) => (
               <option key={p.id} value={p.id}>
                 {p.label}

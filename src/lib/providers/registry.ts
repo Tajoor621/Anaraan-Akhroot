@@ -1,3 +1,4 @@
+import { pollinationsProvider } from "./pollinations";
 import { remote } from "./remote";
 import type { GenerationProvider } from "./types";
 import { veniceProvider } from "./venice";
@@ -19,6 +20,7 @@ const localWebGPU: GenerationProvider = {
 };
 
 const providers: Record<string, GenerationProvider> = {
+  [pollinationsProvider.id]: pollinationsProvider,
   venice: veniceProvider,
   fal: remote(true),
   replicate: remote(false),

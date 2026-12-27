@@ -18,7 +18,7 @@ function wait() {
   });
 }
 export async function generate(
-  provider: ProviderKey,
+  provider: ProviderKey | { id: string; label: string; keyCiphertext?: never },
   key: CryptoKey,
   prompt: string,
   spicy: boolean,
@@ -39,7 +39,12 @@ export async function generate(
   const refImageBlob = extend ? await lastFrame(source!) : source;
   if (refImageBlob && !/^image\/(jpeg|png|webp)$/.test(refImageBlob.type))
     throw Error("Choose JPEG, PNG or WebP");
-  const token = await decrypt(provider.keyCiphertext, key);
+  if (adapter.id !== "pollinations-free" && !provider.keyCiphertext)
+    throw Error("Add a provider key first.");
+  const token =
+    adapter.id === "pollinations-free"
+      ? ""
+      : await decrypt(provider.keyCiphertext!, key);
   let lock: WakeLockSentinel | undefined;
   let active = true;
   async function wake() {
@@ -66,15 +71,18 @@ export async function generate(
         await wait();
         continue;
       }
-      const url = result.assetUrl!;
-      if (!/^(https:\/\/|data:image\/)/.test(url))
-        throw Error("Invalid media URL");
-      const response = await fetch(url, {
-        cache: "no-store",
-        credentials: "omit",
-      });
-      if (!response.ok) throw Error("Media download failed");
-      const blob = await response.blob();
+      let blob = result.assetBlob;
+      if (!blob) {
+        const url = result.assetUrl!;
+        if (!/^(https:\/\/|data:image\/)/.test(url))
+          throw Error("Invalid media URL");
+        const response = await fetch(url, {
+          cache: "no-store",
+          credentials: "omit",
+        });
+        if (!response.ok) throw Error("Media download failed");
+        blob = await response.blob();
+      }
       const kind = source ? "video" : "image";
       if (!blob.size || !blob.type.startsWith(kind + "/"))
         throw Error("Unexpected media type");
