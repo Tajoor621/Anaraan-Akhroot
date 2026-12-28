@@ -2,7 +2,6 @@ import { useState } from "react";
 import { Media } from "./Gallery";
 import { getDB, logAudit } from "./lib/db";
 import { preflight } from "./lib/safety";
-import { generate } from "./lib/generate";
 import { portrait, type Look } from "./lib/portrait";
 import { remix } from "./lib/remix";
 import { lastFrame } from "./lib/video";
@@ -15,40 +14,6 @@ function lighting(text: string, spicy: boolean): Look | undefined {
   if (/gold|sunrise/i.test(text)) return "Soft gold";
   if (spicy && /neon|pink/i.test(text)) return "Neon lounge";
   if (/natural|original|hd/i.test(text)) return "Natural HD";
-}
-
-async function reference(photo: Blob) {
-  const image = await createImageBitmap(photo);
-  try {
-    const c = document.createElement("canvas");
-    c.width = c.height = 512;
-    const side = Math.min(image.width, image.height);
-    c.getContext("2d")!.drawImage(
-      image,
-      (image.width - side) / 2,
-      (image.height - side) / 2,
-      side,
-      side,
-      0,
-      0,
-      512,
-      512,
-    );
-    return await new Promise<Blob>((resolve, reject) =>
-      c.toBlob(
-        (b) =>
-          b?.type === "image/webp"
-            ? resolve(b)
-            : reject(
-                Error("This browser cannot encode WebP. Use a local edit."),
-              ),
-        "image/webp",
-        0.92,
-      ),
-    );
-  } finally {
-    image.close();
-  }
 }
 
 export default function FileStudio({
@@ -70,12 +35,11 @@ export default function FileStudio({
   work: (b: boolean) => void;
   report: (t: string) => void;
 }) {
-  const { providers, refresh } = useLibrary();
-  const { spicyMode, sessionKey } = useSettings();
+  const { refresh } = useLibrary();
+  const { spicyMode } = useSettings();
   const video = file.type.startsWith("video/");
   const [target, set] = useState(video ? "video" : "image");
   const [consent, agree] = useState(false);
-  const personal = providers.find((p) => p.id === "horde");
   const look = lighting(prompt, spicyMode);
   const comic = /comic|manga/i.test(prompt);
   const effect =
@@ -93,26 +57,13 @@ export default function FileStudio({
         work(true);
         report("Generating… Keep this screen open.");
         try {
-          const check = await preflight(prompt);
+          const check = await preflight(prompt, file);
           if (!check.ok) throw Error(check.reason);
           if (!consent) {
             await logAudit("Missing file consent");
             throw Error("Confirm consent before generating.");
           }
-          if (target === "ai") {
-            if (!personal || video)
-              throw Error("Add a personal AI Horde key in Settings.");
-            await generate(
-              personal,
-              sessionKey!,
-              prompt.trim(),
-              false,
-              true,
-              await reference(file),
-              "image",
-              report,
-            );
-          } else {
+          {
             const input =
               video && target === "image" ? await lastFrame(file) : file;
             if (!look && !effect && !animate)
@@ -180,7 +131,6 @@ export default function FileStudio({
             <option value="video">
               {video ? "Silent video" : "4-second animation"} · $0 local
             </option>
-            {!video && <option value="ai">AI image edit · AI Horde key</option>}
           </select>
         </label>
         <label>
@@ -200,19 +150,7 @@ export default function FileStudio({
             }}
           />
         </label>
-        {target === "ai" ? (
-          <>
-            <p>
-              AI Horde sends a square crop and prompt to volunteer workers. No
-              sensitive or intimate content.{" "}
-              {personal ? "" : "Add a free personal key in Settings first."}
-            </p>
-            <label>
-              <input required type="checkbox" /> I agree to send this image to
-              AI Horde.
-            </label>
-          </>
-        ) : (
+        {
           <>
             <p>
               Offline keyword effects.{" "}
@@ -253,10 +191,11 @@ export default function FileStudio({
                 : (effect ?? (!look ? "Choose an effect" : ""))}
             </p>
           </>
-        )}
+        }
         <label>
           <input
             type="checkbox"
+            required
             checked={consent}
             onChange={(e) => agree(e.target.checked)}
           />{" "}
@@ -265,7 +204,7 @@ export default function FileStudio({
         </label>
         <button
           className="primary"
-          disabled={busy || !prompt.trim() || (target === "ai" && !personal)}
+          disabled={busy || !prompt.trim() || !consent}
         >
           {busy
             ? "Generating…"

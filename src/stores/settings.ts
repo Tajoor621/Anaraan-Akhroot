@@ -11,7 +11,7 @@ interface SettingsState extends Settings {
 
 export const useSettings = create<SettingsState>((set) => ({
   id: "app",
-  zeroCost:true,
+  zeroCost: true,
   spicyMode: true,
   theme: "dark",
   loaded: false,

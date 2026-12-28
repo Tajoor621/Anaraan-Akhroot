@@ -55,6 +55,7 @@ export const pollinationsProvider: GenerationProvider = {
       throw Error("Pollinations did not return a supported image.");
     const jobId = crypto.randomUUID();
     images.set(jobId, blob);
+    setTimeout(() => images.delete(jobId), 60000);
     return { jobId };
   },
   async poll(jobId) {
@@ -104,6 +105,7 @@ export const pollinationsKeyProvider: GenerationProvider = {
     for (const [name, value] of Object.entries(params))
       url.searchParams.set(name, value);
     url.searchParams.set("safe", "true");
+    if (req.seed !== undefined) url.searchParams.set("seed", String(req.seed));
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), video ? 300000 : 120000);
     try {
@@ -143,6 +145,7 @@ export const pollinationsKeyProvider: GenerationProvider = {
         );
       const jobId = crypto.randomUUID();
       images.set(jobId, blob);
+      setTimeout(() => images.delete(jobId), 60000);
       return { jobId };
     } catch (error) {
       if (controller.signal.aborted)

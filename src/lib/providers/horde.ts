@@ -46,16 +46,19 @@ export function horde(personal: boolean): GenerationProvider {
       const result = await request(
         "async",
         {
-          prompt: req.prompt,
+          prompt:
+            req.prompt +
+            (req.negativePrompt ? " ### " + req.negativePrompt : ""),
           nsfw: false,
           censor_nsfw: true,
           shared: !personal,
           trusted_workers: true,
           r2: true,
-          models: ["Juggernaut XL", "Lyriel", "stable_diffusion"],
+          models: [req.params?.model ?? "Juggernaut XL"],
           params: {
-            width: 512,
-            height: 512,
+            seed: String(req.seed ?? 0),
+            width: req.width ?? 512,
+            height: req.height ?? 512,
             steps: 18,
             n: 1,
             ...(source ? { denoising_strength: 0.5 } : {}),

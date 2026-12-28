@@ -99,6 +99,7 @@ export default function Remix({
         <label>
           <input
             type="checkbox"
+            required
             checked={accepted}
             onChange={(e) => agree(e.target.checked)}
           />{" "}
@@ -158,7 +159,7 @@ export default function Remix({
             </label>
           </>
         )}{" "}
-        <button disabled={!photo} className="primary">
+        <button disabled={!photo || !accepted} className="primary">
           {busy ? "Rendering on your phone…" : "Save to Gallery"}
         </button>
       </fieldset>

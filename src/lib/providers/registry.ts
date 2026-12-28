@@ -6,7 +6,7 @@ import { veniceProvider } from "./venice";
 
 const localWebGPU: GenerationProvider = {
   id: "local-webgpu",
-  label: "Free · Device-Only (WebGPU)",
+  label: "Coming soon · Device WebGPU",
   capabilities: ["t2i"],
   adultAllowed: true,
   tosUrl: "https://huggingface.co/docs/transformers.js",

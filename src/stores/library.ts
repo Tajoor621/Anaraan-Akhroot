@@ -25,6 +25,11 @@ export const useLibrary = create<{
       db.getAll("providers"),
       db.getAll("jobs"),
     ]);
-    set({ assets: assets.sort((a,b)=>b.ts-a.ts), sessions, providers, jobs });
+    set({
+      assets: assets.sort((a, b) => b.ts - a.ts),
+      sessions,
+      providers,
+      jobs,
+    });
   },
 }));

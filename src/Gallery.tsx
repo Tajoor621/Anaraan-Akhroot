@@ -18,9 +18,13 @@ export function Media({ blob }: { blob: Blob }) {
   ) : null;
 }
 export default function Gallery({
+  enhance,
+  reuse,
   useSource,
   remix,
 }: {
+  reuse: (asset: Asset) => void;
+  enhance: (blob: Blob) => void;
   remix: (blob: Blob) => void;
   useSource: (blob: Blob) => void;
 }) {
@@ -43,6 +47,10 @@ export default function Gallery({
         .toLowerCase()
         .includes(q.toLowerCase()),
   );
+  const [page, turn] = useState(0);
+  const pages = Math.max(1, Math.ceil(visible.length / 24)),
+    index = Math.min(page, pages - 1);
+  const batch = visible.slice(index * 24, index * 24 + 24);
   async function update(a: Asset) {
     await (await getDB()).put("assets", a);
     await refresh();
@@ -76,8 +84,12 @@ export default function Gallery({
         <button
           disabled={!visible.length}
           onClick={async () => {
+            if (batch.reduce((n, a) => n + a.blob.size, 0) > 24 * 1024 * 1024)
+              return alert(
+                "Page exceeds 24 MB. Filter results or download individual files.",
+              );
             const list = await Promise.all(
-              visible.map(async (a) => ({ ...a, blob: await dataURL(a.blob) })),
+              batch.map(async (a) => ({ ...a, blob: await dataURL(a.blob) })),
             );
             const link = document.createElement("a");
             link.download = "Anaaar Akhroot.json";
@@ -88,7 +100,7 @@ export default function Gallery({
             setTimeout(() => URL.revokeObjectURL(link.href), 30000);
           }}
         >
-          Export {visible.length} JSON
+          Export page · {batch.length} JSON
         </button>
         <button
           disabled={!selected.length}
@@ -101,7 +113,8 @@ export default function Gallery({
               )
             )
               return;
-            const db=await getDB();await Promise.all(selected.map(id=>db.delete("assets",id)));
+            const db = await getDB();
+            await Promise.all(selected.map((id) => db.delete("assets", id)));
             pick([]);
             await refresh();
           }}
@@ -110,10 +123,23 @@ export default function Gallery({
         </button>
       </div>
       {!visible.length && <p>No creations here yet.</p>}
-      {visible.map((a) => (
+      <div className="row">
+        <button disabled={!index} onClick={() => turn(index - 1)}>
+          Previous
+        </button>
+        {index + 1} / {pages}
+        <button disabled={index + 1 >= pages} onClick={() => turn(index + 1)}>
+          Next
+        </button>
+      </div>
+      {batch.map((a) => (
         <article key={a.id}>
           <Media blob={a.blob} />
           <p>{a.prompt}</p>
+          <button onClick={() => enhance(a.blob)}>Enhance</button>
+          {a.seed !== undefined && (
+            <button onClick={() => reuse(a)}>Reuse seed {a.seed}</button>
+          )}
           <div className="row">
             <button onClick={() => remix(a.blob)}>Remix · $0</button>
 
@@ -210,9 +236,11 @@ export default function Gallery({
             >
               {a.favorite ? "★" : "☆"}
             </button>
-            <button onClick={() => useSource(a.blob)}>
-              {a.kind === "video" ? "Extend" : "Animate"}
-            </button>
+            {a.synthetic && (
+              <button onClick={() => useSource(a.blob)}>
+                {a.kind === "video" ? "Extend" : "Animate"}
+              </button>
+            )}
           </div>
         </article>
       ))}

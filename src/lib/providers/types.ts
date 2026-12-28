@@ -32,11 +32,6 @@ export interface GenerationProvider {
   adultAllowed: boolean | "model-dependent";
   tosUrl: string;
   maxDurationSec?: number;
-  submit(
-    req: GenerationRequest,
-    apiKey: string,
-    proxyUrl?: string,
-  ): Promise<{ jobId: string }>;
-  poll(jobId: string, apiKey: string, proxyUrl?: string): Promise<JobStatus>;
-  cancel?(jobId: string, apiKey: string): Promise<void>;
+  submit(req: GenerationRequest, apiKey: string): Promise<{ jobId: string }>;
+  poll(jobId: string, apiKey: string): Promise<JobStatus>;
 }

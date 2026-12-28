@@ -91,9 +91,9 @@ export default function ProviderSetup({
               Get a free AI Horde key ↗
             </a>
             <p>
-              Guest access is built in. A personal key also enables photo
-              editing. Volunteer workers process requests. Never send private or
-              intimate media.
+              Guest access is built in. A personal key also enables synthetic
+              image editing. Volunteer workers process requests. Never send
+              private or intimate media.
             </p>
           </>
         )}

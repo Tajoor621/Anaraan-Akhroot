@@ -5,14 +5,17 @@ import { getDB, type Message } from "./lib/db";
 import { preflight } from "./lib/safety";
 
 export default function Chat({
+  vaultOnly = false,
   route,
 }: {
+  vaultOnly?: boolean;
   route: (text: string, video: boolean) => void;
 }) {
   const chars = useCharacters(),
     { sessions, refresh } = useLibrary();
   const [id, select] = useState("");
   const c = chars.list.find((a) => a.id === id);
+  const assets = useLibrary((s) => s.assets);
   const messages = sessions.find((m) => m.characterId === id)?.messages ?? [];
   return (
     <section>
@@ -38,6 +41,10 @@ export default function Chat({
               name: String(data.get("name")).trim(),
               systemPrompt: String(data.get("bio")).trim(),
               spicy: true,
+              avatarBlobId: String(data.get("avatar")) || undefined,
+              seed: data.get("seed") ? Number(data.get("seed")) : undefined,
+              stylePreset: String(data.get("style")),
+              loraRef: String(data.get("lora")),
             };
             if (!details.name) return;
             if (c) await chars.update(id, details);
@@ -56,6 +63,37 @@ export default function Chat({
             placeholder="Adult character description and style"
             defaultValue={c?.systemPrompt}
           />
+          <label>
+            Synthetic reference
+            <select name="avatar" defaultValue={c?.avatarBlobId}>
+              <option value="">None</option>
+              {assets
+                .filter((a) => a.synthetic && a.kind === "image")
+                .map((a) => (
+                  <option value={a.id} key={a.id}>
+                    {a.prompt.slice(0, 48)}
+                  </option>
+                ))}
+            </select>
+          </label>
+          <label>
+            Seed
+            <input
+              name="seed"
+              type="number"
+              min="0"
+              max="2147483647"
+              defaultValue={c?.seed}
+            />
+          </label>
+          <label>
+            Style preset
+            <input name="style" defaultValue={c?.stylePreset} />
+          </label>
+          <label>
+            LoRA reference · stored only
+            <input name="lora" defaultValue={c?.loraRef} />
+          </label>
           <button className="primary">Save character</button>
           {c && (
             <button
@@ -73,7 +111,7 @@ export default function Chat({
           )}
         </form>
       </details>
-      {c && (
+      {!vaultOnly && c && (
         <>
           <p>
             Local chat · Try “generate image” or “animate this” to open a draft.

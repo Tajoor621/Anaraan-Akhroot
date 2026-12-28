@@ -42,10 +42,14 @@ export const lastFrame = (blob: Blob) =>
 export const stitch = (first: Blob, second: Blob) =>
   withVideo(first, (a) =>
     withVideo(second, async (b) => {
-      const c = canvas(a),
+      const c = canvas(
+          a.videoWidth * a.videoHeight >= b.videoWidth * b.videoHeight ? a : b,
+        ),
         ctx = c.getContext("2d")!,
         stream = c.captureStream(30);
-      const recorder = new MediaRecorder(stream);
+      const recorder = new MediaRecorder(stream, {
+        videoBitsPerSecond: 6000000,
+      });
       const chunks: Blob[] = [];
       const recorded = new Promise<Blob>((resolve, reject) => {
         recorder.ondataavailable = (e) => chunks.push(e.data);
@@ -61,7 +65,15 @@ export const stitch = (first: Blob, second: Blob) =>
             function draw() {
               if (v.error || document.hidden)
                 return reject(Error("Keep the app open during stitching"));
-              ctx.drawImage(v, 0, 0, c.width, c.height);
+              const scale = Math.min(
+                c.width / v.videoWidth,
+                c.height / v.videoHeight,
+              );
+              const w = v.videoWidth * scale,
+                h = v.videoHeight * scale;
+              ctx.fillStyle = "black";
+              ctx.fillRect(0, 0, c.width, c.height);
+              ctx.drawImage(v, (c.width - w) / 2, (c.height - h) / 2, w, h);
               if (v.ended) resolve();
               else requestAnimationFrame(draw);
             }

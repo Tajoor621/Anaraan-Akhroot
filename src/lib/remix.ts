@@ -16,7 +16,10 @@ function comic(c: HTMLCanvasElement) {
     for (let x = 0; x < w; x++) {
       const i = (y * w + x) * 4,
         l = lum(i);
-      const edge = Math.abs(l - lum(i + 4)) + Math.abs(l - lum(i + 4 * w)) > 37;
+      const edge =
+        (x + 1 < w ? Math.abs(l - lum(i + 4)) : 0) +
+          (y + 1 < h ? Math.abs(l - lum(i + 4 * w)) : 0) >
+        37;
       const dot = ((x % 7) - 3) ** 2 + ((y % 7) - 3) ** 2 < (190 - l) / 25;
       for (let k = 0; k < 3; k++)
         p[i + k] =
@@ -191,7 +194,7 @@ export async function remix(
     throw Error("Video recording unavailable. Try a still effect.");
   const stream = canvas.captureStream(24);
   try {
-    const recorder = new MediaRecorder(stream),
+    const recorder = new MediaRecorder(stream, { videoBitsPerSecond: 6000000 }),
       chunks: Blob[] = [];
     return await new Promise<Blob>((resolve, reject) => {
       const start = performance.now();

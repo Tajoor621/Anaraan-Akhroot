@@ -2,10 +2,12 @@ import type { GenerationProvider, GenerationRequest } from "./types";
 import { api } from "./remote";
 const endpoint = "https://api.venice.ai/api/v1/image/generate";
 const payload = (req: GenerationRequest) => ({
-  model: req.spicy ? "lustify-v1" : "z-image-turbo",
+  model: req.params?.model ?? (req.spicy ? "lustify-v8" : "z-image-turbo"),
+  seed: req.seed,
+  negative_prompt: req.negativePrompt,
   prompt: req.prompt,
-  width: 1024,
-  height: 1024,
+  width: req.width ?? 1024,
+  height: req.height ?? 1024,
   safe_mode: !req.spicy,
   format: "png",
 });
@@ -25,6 +27,7 @@ export const veniceProvider: GenerationProvider = {
       jobId,
       /^(https:|data:)/.test(image) ? image : "data:image/png;base64," + image,
     );
+    setTimeout(() => results.delete(jobId), 60000);
     return { jobId };
   },
   async poll(jobId) {

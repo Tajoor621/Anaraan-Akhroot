@@ -1,0 +1,91 @@
+export const styles = [
+  "",
+  "Cinematic lighting",
+  "Editorial photograph",
+  "Oil painting",
+  "Ink illustration",
+  "Soft natural light",
+];
+export interface Choice {
+  model: string;
+  sizes: number[];
+  cost: string;
+  safe: string;
+  negative: boolean;
+  seed: boolean;
+}
+export function catalog(id: string, video: boolean, spicy: boolean): Choice[] {
+  const choice = (
+    model: string,
+    sizes: number[],
+    cost: string,
+    safe = "Provider filtering",
+    negative = false,
+    seed = true,
+  ) => ({ model, sizes, cost, safe, negative, seed });
+  if (id.startsWith("horde"))
+    return ["Juggernaut XL", "Lyriel", "stable_diffusion"].map((m) =>
+      choice(m, [512, 768], "$0 · community credits", "Standard only", true),
+    );
+  if (id === "venice")
+    return (
+      spicy
+        ? ["lustify-v8", "lustify-v7", "lustify-sdxl", "z-image-turbo"]
+        : ["z-image-turbo"]
+    ).map((m) =>
+      choice(
+        m,
+        [1024, 768],
+        "≈$0.01",
+        spicy ? "Fictional adults only" : "Safe mode",
+        true,
+      ),
+    );
+  if (id === "pollinations-free")
+    return [
+      choice(
+        "Classic",
+        [768, 512, 1024],
+        "$0 · limited availability",
+        "Safe mode",
+      ),
+    ];
+  if (id === "pollinations")
+    return [
+      video
+        ? choice("wan-fast", [], "≈0.05 Pollen per 5s", "Safe mode")
+        : choice("z-image", [1024, 768], "≈0.004 Pollen", "Safe mode"),
+    ];
+  if (id === "fal")
+    return [
+      video
+        ? choice(
+            "fal-ai/wan/v2.2-5b/image-to-video",
+            [],
+            "≈$0.15",
+            "Provider filtering",
+            true,
+          )
+        : choice(
+            "fal-ai/flux/dev",
+            [1024, 768],
+            "≈$0.025 per billed megapixel",
+          ),
+    ];
+  return [
+    video
+      ? choice("wan-video/wan-2.2-i2v-fast", [], "≈$0.05–0.145")
+      : choice(
+          "black-forest-labs/flux-schnell",
+          [1024],
+          "≈$0.0053 median · runtime billing",
+        ),
+  ];
+}
+export type GenerationOptions = {
+  model: string;
+  seed: number;
+  size?: number;
+  negative: string;
+  style: string;
+};

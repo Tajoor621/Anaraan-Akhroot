@@ -44,6 +44,15 @@ export function remote(fal: boolean): GenerationProvider {
       const model = (fal ? falModels : replicateModels)[Number(video)];
       const input = {
         prompt: req.prompt,
+        seed: req.seed,
+        ...(fal
+          ? video
+            ? { negative_prompt: req.negativePrompt }
+            : {
+                image_size: { width: req.width, height: req.height },
+                enable_safety_checker: true,
+              }
+          : { disable_safety_checker: false }),
         ...(req.refImageBlob
           ? { [fal ? "image_url" : "image"]: await dataURL(req.refImageBlob) }
           : {}),

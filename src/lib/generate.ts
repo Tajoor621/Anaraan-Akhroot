@@ -1,3 +1,6 @@
+import { maySend } from "./policy";
+import { useSettings } from "../stores/settings";
+import type { GenerationOptions } from "./catalog";
 import { remix } from "./remix";
 import { getDB, type Asset, type Job, type ProviderKey, logAudit } from "./db";
 import { decrypt } from "./crypto";
@@ -28,8 +31,27 @@ export async function generate(
   output: "image" | "clip" | "ai-video" = "image",
   report?: (message: string) => void,
   resume?: Job,
+  opts?: GenerationOptions,
 ) {
-  const check = await preflight(prompt);
+  const synthetic =
+    !!source &&
+    useLibrary
+      .getState()
+      .assets.some((a) => a.synthetic === true && a.blob === source);
+  if (
+    !maySend(
+      provider.id,
+      useSettings.getState().zeroCost !== false,
+      !!source,
+      synthetic,
+    )
+  ) {
+    await logAudit("restricted-input");
+    throw Error(
+      "Paid route disabled or unverified reference. Uploads are local only.",
+    );
+  }
+  const check = await preflight([prompt, opts?.negative].join(" "));
   if (!check.ok) throw Error(check.reason);
   if (!consent) {
     await logAudit("Missing consent");
@@ -46,9 +68,25 @@ export async function generate(
   if (!adapter.capabilities.includes(capability))
     throw Error("Select a compatible key");
   const extend = capability === "i2v" && source?.type.startsWith("video/");
-  const refImageBlob = extend ? await lastFrame(source!) : source;
+  let refImageBlob = extend ? await lastFrame(source!) : source;
   if (refImageBlob && !/^image\/(jpeg|png|webp)$/.test(refImageBlob.type))
     throw Error("Choose JPEG, PNG or WebP");
+  if (refImageBlob && capability === "i2i") {
+    const img = await createImageBitmap(refImageBlob),
+      c = document.createElement("canvas");
+    c.width = c.height = opts?.size ?? 512;
+    c.getContext("2d")!.drawImage(img, 0, 0, c.width, c.height);
+    img.close();
+    refImageBlob = await new Promise<Blob>((res, rej) =>
+      c.toBlob(
+        (b) =>
+          b?.type === "image/webp"
+            ? res(b)
+            : rej(Error("WebP encoding unavailable")),
+        "image/webp",
+      ),
+    );
+  }
   const free =
     adapter.id === "pollinations-free" || adapter.id === "horde-guest";
   if (!free && !provider.keyCiphertext)
@@ -71,10 +109,22 @@ export async function generate(
     const { jobId } = resume
       ? { jobId: resume.id }
       : await adapter.submit(
-          { prompt, spicy, capability, refImageBlob },
+          {
+            prompt,
+            spicy,
+            capability,
+            refImageBlob,
+            seed: opts?.seed,
+            width: opts?.size,
+            height: opts?.size,
+            negativePrompt: opts?.negative,
+            params: { model: opts?.model },
+          },
           token,
         );
-    const queued = adapter.id.startsWith("horde");
+    const queued =
+      adapter.id.startsWith("horde") ||
+      ["fal", "replicate"].includes(adapter.id);
     if (queued && !resume) {
       const db = await getDB();
       await db.put("jobs", {
@@ -84,25 +134,48 @@ export async function generate(
         requestHash: jobId,
         createdAt: Date.now(),
         progress: 0,
-        pending: { prompt, spicy, clip: output === "clip", model: capability },
+        pending: {
+          prompt,
+          spicy,
+          clip: output === "clip",
+          model: opts?.model ?? capability,
+          seed: opts?.seed,
+          sourceId: useLibrary.getState().assets.find((a) => a.blob === source)
+            ?.id,
+        },
       });
       await useLibrary.getState().refresh();
     }
     for (let i = 0; i < 300; i++) {
-      const result = await adapter.poll(jobId, token);
-      if (result.state === "failed")
+      const result = await retryPoll(() => adapter.poll(jobId, token));
+      if (result.state === "failed") {
+        const db = await getDB();
+        const job = await db.get("jobs", jobId);
+        if (job) {
+          await db.put("jobs", {
+            ...job,
+            state: "failed",
+            error: "Provider failed",
+          });
+          await useLibrary.getState().refresh();
+        }
         throw Error("Provider failed. Check content rules and credits.");
+      }
       if (result.state !== "done") {
         if (result.message) report?.(result.message);
         if (queued) {
           const db = await getDB();
           const existing = await db.get("jobs", jobId);
           if (existing)
-            await db.put("jobs", { ...existing, error: result.message });
+            await db.put("jobs", {
+              ...existing,
+              state: result.state,
+              error: result.message,
+            });
           await useLibrary.getState().refresh();
-          throw Error("Queued in AI Horde. Check progress in Generate.");
+          if (adapter.id.startsWith("horde")) return "queued";
         }
-        await wait(4000);
+        await wait(Math.min(30000, 4000 * 2 ** Math.floor(i / 5)));
         continue;
       }
       let blob = result.assetBlob;
@@ -133,10 +206,12 @@ export async function generate(
           prompt,
           spicy,
           provider: provider.id,
-          model: resume?.pending?.model ?? capability,
+          model: resume?.pending?.model ?? opts?.model ?? capability,
+          seed: resume?.pending?.seed ?? opts?.seed,
+          synthetic: !resume || resume.pending?.seed !== undefined,
         };
-        if (queued && blob.type.startsWith("image/")) {
-          await db.collect(jobId,asset);
+        if (queued && !tags.length) {
+          await db.collect(jobId, asset);
         } else await db.add("assets", asset);
         await useLibrary.getState().refresh();
       };
@@ -167,5 +242,20 @@ export async function generate(
     active = false;
     document.removeEventListener("visibilitychange", wake);
     await lock?.release();
+  }
+}
+
+async function retryPoll<T>(call: () => Promise<T>) {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await call();
+    } catch (error) {
+      if (
+        attempt >= 3 ||
+        !(error instanceof TypeError || /429|50[0234]/.test(String(error)))
+      )
+        throw error;
+      await wait(1500 * 2 ** attempt);
+    }
   }
 }

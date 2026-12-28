@@ -89,7 +89,7 @@ export async function portrait(
     const stream = canvas.captureStream(30);
     try {
       const recorder = new MediaRecorder(stream, {
-        videoBitsPerSecond: 12000000,
+        videoBitsPerSecond: 6000000,
       });
       const chunks: Blob[] = [];
       await src.play();
