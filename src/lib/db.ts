@@ -185,7 +185,7 @@ async function seal(store: Store, row: Rows[Store], k = key()) {
 }
 async function read<S extends Store>(
   store: S,
-  row: Awaited<ReturnType<typeof seal>>,
+  row: {id:string;metadata:string;body?:ArrayBuffer;iv?:Uint8Array<ArrayBuffer>},
   k = key(),
 ): Promise<Rows[S]> {
   const { store: original, value } = JSON.parse(await decrypt(row.metadata, k));
