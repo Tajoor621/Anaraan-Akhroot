@@ -16,6 +16,8 @@ export default function ProviderSetup({
 }) {
   const [id, select] = useState(start);
   const [notice, notify] = useState("");
+  const locked =
+    useSettings((s) => s.zeroCost !== false) && id === "pollinations";
   const provider = getProvider(id)!;
   const { providers, refresh } = useLibrary();
   const key = useSettings((s) => s.sessionKey)!;
@@ -26,6 +28,7 @@ export default function ProviderSetup({
         onSubmit={async (e) => {
           e.preventDefault();
           const form = e.currentTarget;
+          if (locked) return;
           if (id === "pollinations") {
             try {
               await connect(key, draft);
@@ -135,7 +138,10 @@ export default function ProviderSetup({
           <input type="checkbox" required /> I accept the terms and will check
           each model’s content rules.
         </label>
-        <button className="primary">
+        {locked && (
+          <p>Disable Zero-cost mode to connect a credit-based account.</p>
+        )}
+        <button className="primary" disabled={locked}>
           {id === "pollinations" ? "Connect Pollinations" : "Encrypt & save"}
         </button>
       </form>

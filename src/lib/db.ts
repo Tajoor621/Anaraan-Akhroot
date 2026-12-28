@@ -95,7 +95,7 @@ export interface Settings {
   passphraseHint?: string;
 }
 
-import { encrypt, decrypt } from "./crypto";
+import { deriveKey, encrypt, decrypt } from "./crypto";
 const legacy = "spicyforge-v1",
   name = "anaaar-akhroot-v1";
 type Rows = {
@@ -377,7 +377,6 @@ export async function backup() {
   setTimeout(() => URL.revokeObjectURL(link.href), 60000);
 }
 export async function restore(file: File, pass: string) {
-  const { deriveKey } = await import("./crypto");
   const length = new DataView(await file.slice(0, 4).arrayBuffer()).getUint32(
     0,
   );

@@ -56,6 +56,37 @@ const { chromium } = require("playwright"),
         JSON.stringify(sessionStorage).includes("pollinations.ai"),
       )),
     );
+    const external = [];
+    p.on("request", (r) => {
+      if (
+        /^https?:/.test(r.url()) &&
+        new URL(r.url()).origin !== new URL(p.url()).origin
+      )
+        external.push(r.url());
+    });
+    await p.context().setOffline(true);
+    for (const [action, submit] of [
+      ["Animate", "Animate photo"],
+      ["Extend", "Extend video"],
+    ]) {
+      await btn(action);
+      await p.getByLabel("Caption (optional)").waitFor();
+      assert(
+        await p.getByRole("button", { name: submit, exact: true }).isDisabled(),
+      );
+      await p.locator("form input[type=checkbox]").check();
+      await btn(submit);
+      await p
+        .locator("article video")
+        .nth(action === "Animate" ? 0 : 1)
+        .waitFor({ timeout: 35000 })
+        .catch(async (error) => {
+          console.error(await p.locator("body").innerText());
+          throw error;
+        });
+    }
+    assert.deepEqual(external, []);
+    console.log("Offline animation and extension passed");
     console.log("Pollinations safety, capacity, URL and Gallery passed");
   } finally {
     await b.close();

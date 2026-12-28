@@ -24,11 +24,28 @@ function canvas(v: HTMLVideoElement) {
 }
 export const lastFrame = (blob: Blob) =>
   withVideo(blob, async (v) => {
-    if (!Number.isFinite(v.duration)) throw Error("Video duration unavailable");
-    await new Promise<void>((resolve) => {
-      v.onseeked = () => resolve();
-      v.currentTime = Math.max(0, v.duration - 0.05);
-    });
+    // MediaRecorder WebM can omit the duration until the first seek past EOF.
+    const seek = (time: number) =>
+      new Promise<void>((resolve, reject) => {
+        const timer = setTimeout(
+          () => reject(Error("Frame seek timed out")),
+          10000,
+        );
+        v.onseeked = () => {
+          clearTimeout(timer);
+          resolve();
+        };
+        v.onerror = () => {
+          clearTimeout(timer);
+          reject(Error("Frame unavailable"));
+        };
+        v.currentTime = time;
+      });
+    if (!Number.isFinite(v.duration)) await seek(1e7);
+    const end = Number.isFinite(v.duration) ? v.duration : v.currentTime;
+    if (!Number.isFinite(end) || end >= 1e7)
+      throw Error("Video duration unavailable");
+    await seek(Math.max(0, end - 0.05));
     const c = canvas(v);
     c.getContext("2d")!.drawImage(v, 0, 0);
     return new Promise<Blob>((resolve, reject) =>

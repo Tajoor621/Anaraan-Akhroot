@@ -19,7 +19,7 @@ import { useLibrary } from "./stores/library";
 import { useCharacters } from "./stores/characters";
 import Chat from "./Chat";
 import Gallery, { Media } from "./Gallery";
-import { generate } from "./lib/generate";
+import { generate, localMotion } from "./lib/generate";
 import { getProvider } from "./lib/providers/registry";
 
 function Contact() {
@@ -73,7 +73,7 @@ function Studio() {
   const chars = useCharacters();
   const selected = chars.list.find((c) => c.id === charId);
   const assets = useLibrary((s) => s.assets);
-  const allowed = (id: string) => !s.zeroCost || freeProvider(id);
+  const allowed = (id: string) => s.zeroCost === false || freeProvider(id);
   const [output, outputMode] = useState<"image" | "clip" | "ai-video">("image");
   const [setup, setupMode] = useState("venice");
   function addPollinations() {
@@ -88,20 +88,23 @@ function Studio() {
   const [local, showLocal] = useState(false);
   const [tab, open] = useState("Generate"),
     [video, mode] = useState(false),
-    [source, set] = useState<Blob>(),
+    [sourceId, setSourceId] = useState<string>(),
     [prompt, write] = useState(""),
+    [caption, setCaption] = useState(""),
     [id, choose] = useState(""),
     [consent, agree] = useState(false),
     [busy, work] = useState(false),
     [status, say] = useState("");
+  const source = assets.find((a) => a.id === sourceId)?.blob;
   function draft(text: string, motion: boolean, blob?: Blob) {
     attach(undefined);
     showLocal(false);
     open("Generate");
     write(text);
+    setCaption("");
     mode(motion);
     outputMode("image");
-    set(blob);
+    setSourceId(blob && assets.find((a) => a.blob === blob)?.id);
     agree(false);
     say("");
     window.scrollTo(0, 0);
@@ -141,14 +144,16 @@ function Studio() {
         video ? "i2v" : output === "ai-video" ? "t2v" : "t2i",
       ),
   );
-  const options =
-    video || output === "ai-video"
+  const options = video
+    ? [...saved, localMotion]
+    : output === "ai-video"
       ? saved
       : [...saved, guest, pollinationsProvider];
   const provider =
     options.find((p) => p.id === id) ??
     options.find((p) => p.id === "pollinations") ??
     options[0];
+  const offline = provider === localMotion;
   const models = catalog(
     provider?.id ?? "",
     video || output === "ai-video",
@@ -198,7 +203,7 @@ function Studio() {
                         data.prompt,
                         data.spicy,
                         true,
-                        assets.find((a) => a.id === data.sourceId)?.blob,
+                        data.sourceId,
                         data.clip ? "clip" : "image",
                         say,
                         j,
@@ -335,25 +340,27 @@ function Studio() {
                       const base = seed
                         ? Number(seed)
                         : crypto.getRandomValues(new Uint32Array(1))[0] >>> 1;
-                      const description = [
-                        selected?.systemPrompt,
-                        prompt.trim(),
-                        style,
-                      ]
-                        .filter(Boolean)
-                        .join(", ");
+                      const description = offline
+                        ? caption.trim()
+                        : [selected?.systemPrompt, prompt.trim(), style]
+                            .filter(Boolean)
+                            .join(", ");
                       let pending = 0;
-                      for (let i = 0; i < batch; i++) {
-                        say("Running variant " + (i + 1) + " / " + batch);
+                      for (let i = 0; i < (offline ? 1 : batch); i++) {
+                        say(
+                          offline
+                            ? "Recording on device…"
+                            : "Running variant " + (i + 1) + " / " + batch,
+                        );
                         const state = await generate(
                           provider,
                           s.sessionKey!,
                           description,
                           s.spicyMode,
                           consent,
-                          source ??
+                          sourceId ??
                             (provider.id === "horde" && output === "image"
-                              ? reference?.blob
+                              ? reference?.id
                               : undefined),
                           output,
                           say,
@@ -368,7 +375,7 @@ function Studio() {
                         );
                         if (state === "queued") pending++;
                       }
-                      if (selected)
+                      if (selected && !offline)
                         await chars.update(selected.id, {
                           seed: base,
                           history: Array.from(
@@ -412,7 +419,7 @@ function Studio() {
                         </button>
                         <button
                           type="button"
-                          disabled={s.zeroCost}
+                          disabled={s.zeroCost !== false}
                           aria-pressed={output === "ai-video"}
                           onClick={() => {
                             outputMode("ai-video");
@@ -425,8 +432,8 @@ function Studio() {
                       {output === "clip" ? (
                         <p>
                           Generate one image, then animate it locally with a
-                          four-second zoom and lights. Choose Classic for a
-                          no-key attempt. Both files save to Gallery.
+                          four-second zoom and lights. AI Horde guest needs no
+                          personal key. Both files save to Gallery.
                         </p>
                       ) : (
                         <p>
@@ -442,15 +449,9 @@ function Studio() {
                       <label>
                         Generated reference
                         <select
-                          value={
-                            assets.find((a) => a.blob === source)?.id ?? ""
-                          }
+                          value={sourceId ?? ""}
                           onChange={(e) => {
-                            set(
-                              assets.find(
-                                (a) => a.id === e.target.value && a.synthetic,
-                              )?.blob,
-                            );
+                            setSourceId(e.target.value || undefined);
                             agree(false);
                           }}
                         >
@@ -469,73 +470,86 @@ function Studio() {
                       <p>
                         Only in-app synthetic sources. Use Add File for
                         non-sexual local edits.{" "}
-                        {s.zeroCost
-                          ? "Turn off Zero-cost mode for AI video."
+                        {offline
+                          ? "Record a silent 4-second zoom on device or extend a clip from its last frame. This effect uses no AI or credits."
                           : ""}
                       </p>
                     </>
                   )}
-                  <label>
-                    Character
-                    <select
-                      value={charId}
-                      onChange={(e) => {
-                        const c = chars.list.find(
-                          (a) => a.id === e.target.value,
-                        );
-                        character(e.target.value);
-                        fix(String(c?.seed ?? ""));
-                        apply(c?.stylePreset ?? "");
-                        agree(false);
-                      }}
-                    >
-                      <option value="">No character</option>
-                      {chars.list.map((c) => (
-                        <option value={c.id} key={c.id}>
-                          {c.name}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  {selected && (
+                  {!offline && (
                     <>
-                      <select
-                        aria-label="Prompt history"
-                        value=""
-                        onChange={(e) => {
-                          write(e.target.value);
-                          agree(false);
-                        }}
-                      >
-                        <option value="">Prompt history</option>
-                        {selected.history?.map((h) => (
-                          <option key={h}>{h}</option>
-                        ))}
-                      </select>
-                      <p>Included description · {selected.systemPrompt}</p>
-                      {reference &&
-                        provider?.id === "horde" &&
-                        output === "image" && (
-                          <p>
-                            Includes the character’s synthetic image as a
-                            reference.
-                          </p>
-                        )}
+                      {" "}
+                      <label>
+                        Character
+                        <select
+                          value={charId}
+                          onChange={(e) => {
+                            const c = chars.list.find(
+                              (a) => a.id === e.target.value,
+                            );
+                            character(e.target.value);
+                            fix(String(c?.seed ?? ""));
+                            apply(c?.stylePreset ?? "");
+                            agree(false);
+                          }}
+                        >
+                          <option value="">No character</option>
+                          {chars.list.map((c) => (
+                            <option value={c.id} key={c.id}>
+                              {c.name}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      {selected && (
+                        <>
+                          <select
+                            aria-label="Prompt history"
+                            value=""
+                            onChange={(e) => {
+                              write(e.target.value);
+                              agree(false);
+                            }}
+                          >
+                            <option value="">Prompt history</option>
+                            {selected.history?.map((h) => (
+                              <option key={h}>{h}</option>
+                            ))}
+                          </select>
+                          <p>Included description · {selected.systemPrompt}</p>
+                          {reference &&
+                            provider?.id === "horde" &&
+                            output === "image" && (
+                              <p>
+                                Includes the character’s synthetic image as a
+                                reference.
+                              </p>
+                            )}
+                        </>
+                      )}
                     </>
                   )}
                   <label>
-                    {video ? "Motion prompt" : "Your prompt"}
+                    {offline
+                      ? "Caption (optional)"
+                      : video
+                        ? "Motion prompt"
+                        : "Your prompt"}
                     <textarea
-                      required
+                      required={!offline}
                       rows={5}
                       placeholder={
-                        video
-                          ? "Describe the movement and camera…"
-                          : "Describe your subject, lighting and style…"
+                        offline
+                          ? "Text to display on the clip"
+                          : video
+                            ? "Describe the movement and camera…"
+                            : "Describe your subject, lighting and style…"
                       }
-                      value={prompt}
+                      value={offline ? caption : prompt}
+                      maxLength={offline ? 72 : undefined}
                       onChange={(e) => {
-                        write(e.target.value);
+                        if (offline) setCaption(e.target.value);
+                        else write(e.target.value);
                         agree(false);
                       }}
                     />
@@ -569,6 +583,7 @@ function Studio() {
                     </button>
                   )}
                   {!video &&
+                    s.zeroCost === false &&
                     !providers.some((p) => p.id === "pollinations") && (
                       <button type="button" onClick={addPollinations}>
                         Connect Pollinations · API key →
@@ -614,7 +629,7 @@ function Studio() {
                       </label>
                     </>
                   )}
-                  {provider && (
+                  {provider && !offline && (
                     <>
                       <label>
                         Model
@@ -707,11 +722,11 @@ function Studio() {
                     <>
                       <p>
                         Classic may require browser verification and reject
-                        requests. Connect an account above for authenticated
-                        access. Pollinations receives your prompt in the URL and
-                        may log it. Avoid private details. Safe filtering
-                        requested even in Spicy mode. Adult content and
-                        availability are not guaranteed.
+                        requests. Try AI Horde guest if unavailable.
+                        Pollinations receives your prompt in the URL and may log
+                        it. Avoid private details. Safe filtering requested even
+                        in Spicy mode. Adult content and availability are not
+                        guaranteed.
                       </p>
                       <label>
                         <input required type="checkbox" key="classic-terms" /> I
@@ -740,6 +755,7 @@ function Studio() {
                     No real person is depicted. My model permits this request.
                   </label>
                   {provider &&
+                    !offline &&
                     !provider.id.startsWith("horde") &&
                     provider.id !== "pollinations" &&
                     provider !== pollinationsProvider && (
@@ -754,7 +770,7 @@ function Studio() {
                       !consent ||
                       !provider ||
                       busy ||
-                      !prompt.trim() ||
+                      (!offline && !prompt.trim()) ||
                       (video && !source)
                     }
                   >
@@ -819,11 +835,12 @@ function Studio() {
             <input
               type="checkbox"
               disabled={busy}
-              checked={!!s.zeroCost}
+              checked={s.zeroCost !== false}
               onChange={async (e) => {
+                agree(false);
+                choose("");
                 await saveSettings({ zeroCost: e.target.checked });
                 await s.load();
-                agree(false);
                 outputMode("image");
               }}
             />{" "}

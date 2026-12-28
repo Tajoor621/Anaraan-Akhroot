@@ -11,12 +11,17 @@ export const useLibrary = create<{
   assets: Asset[];
   sessions: Session[];
   providers: ProviderKey[];
+  refreshJobs: () => Promise<void>;
   refresh: () => Promise<void>;
 }>((set) => ({
   jobs: [],
   assets: [],
   sessions: [],
   providers: [],
+  async refreshJobs() {
+    const jobs = await (await getDB()).getAll("jobs");
+    set({ jobs });
+  },
   async refresh() {
     const db = await getDB();
     const [assets, sessions, providers, jobs] = await Promise.all([

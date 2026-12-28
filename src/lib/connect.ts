@@ -1,5 +1,5 @@
 import { decrypt, encrypt } from "./crypto";
-import { getDB } from "./db";
+import { getDB, getSettings } from "./db";
 import { pollinationsKeyProvider as provider } from "./providers/pollinations";
 
 const redirect = new URL(import.meta.env.BASE_URL, location.origin).href;
@@ -54,6 +54,8 @@ async function exchange(query: URLSearchParams, key: CryptoKey) {
   const code = query.get("code");
   if (!code || state !== query.get("state") || Date.now() > expires)
     throw Error("Authorization cancelled or expired. Reconnect in Settings.");
+  if ((await getSettings()).zeroCost !== false)
+    throw Error("Zero-cost mode blocks account authorization.");
   const response = await fetch(
     "https://enter.pollinations.ai/api/oauth/token",
     {

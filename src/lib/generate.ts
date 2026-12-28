@@ -1,8 +1,15 @@
-import { maySend } from "./policy";
+import { freeProvider, maySend } from "./policy";
 import { useSettings } from "../stores/settings";
 import type { GenerationOptions } from "./catalog";
 import { remix } from "./remix";
-import { getDB, type Asset, type Job, type ProviderKey, logAudit } from "./db";
+import {
+  getSettings,
+  getDB,
+  type Asset,
+  type Job,
+  type ProviderKey,
+  logAudit,
+} from "./db";
 import { decrypt } from "./crypto";
 import { getProvider } from "./providers/registry";
 import { preflight } from "./safety";
@@ -21,30 +28,39 @@ function wait(delay: number) {
     document.addEventListener("visibilitychange", resume);
   });
 }
+export const localMotion = {
+  id: "local-motion",
+  label: "On device · $0 · Silent zoom",
+};
 export async function generate(
   provider: ProviderKey | { id: string; label: string; keyCiphertext?: never },
   key: CryptoKey,
   prompt: string,
   spicy: boolean,
   consent: boolean,
-  source?: Blob,
+  sourceId?: string,
   output: "image" | "clip" | "ai-video" = "image",
   report?: (message: string) => void,
   resume?: Job,
   opts?: GenerationOptions,
 ) {
-  const synthetic =
-    !!source &&
-    useLibrary
-      .getState()
-      .assets.some((a) => a.synthetic === true && a.blob === source);
+  const ref = sourceId
+    ? await (await getDB()).get("assets", sourceId)
+    : undefined;
+  const source = ref?.blob;
+  const offline = provider.id === localMotion.id;
+  const zero =
+    useSettings.getState().zeroCost !== false ||
+    (await getSettings()).zeroCost !== false;
   if (
-    !maySend(
-      provider.id,
-      useSettings.getState().zeroCost !== false,
-      !!source,
-      synthetic,
-    )
+    offline
+      ? !ref?.synthetic || !source
+      : !maySend(
+          provider.id,
+          zero,
+          sourceId !== undefined,
+          ref?.synthetic === true && !!source,
+        )
   ) {
     await logAudit("restricted-input");
     throw Error(
@@ -56,6 +72,29 @@ export async function generate(
   if (!consent) {
     await logAudit("Missing consent");
     throw Error("Confirm adulthood and consent before generating.");
+  }
+  if (offline && source) {
+    const extend = source.type.startsWith("video/");
+    const still = extend ? await lastFrame(source) : source;
+    const clip = await remix(still, "Live photo", spicy, prompt, 720);
+    const blob = extend ? await stitch(source, clip) : clip;
+    await (
+      await getDB()
+    ).add("assets", {
+      id: crypto.randomUUID(),
+      ts: Date.now(),
+      kind: "video",
+      mime: blob.type,
+      blob,
+      prompt: prompt || "Silent zoom",
+      tags: ["Local animation", ...(extend ? ["extended"] : [])],
+      provider: provider.id,
+      model: "Live photo",
+      spicy,
+      synthetic: true,
+    });
+    await useLibrary.getState().refresh();
+    return;
   }
   const adapter = getProvider(provider.id)!;
   const capability = source
@@ -106,6 +145,15 @@ export async function generate(
   document.addEventListener("visibilitychange", wake);
   void wake();
   try {
+    async function ensureEnabled() {
+      if (
+        !freeProvider(provider.id) &&
+        (useSettings.getState().zeroCost !== false ||
+          (await getSettings()).zeroCost !== false)
+      )
+        throw Error("Zero-cost mode is enabled. Paid requests paused.");
+    }
+    await ensureEnabled();
     const { jobId } = resume
       ? { jobId: resume.id }
       : await adapter.submit(
@@ -140,14 +188,16 @@ export async function generate(
           clip: output === "clip",
           model: opts?.model ?? capability,
           seed: opts?.seed,
-          sourceId: useLibrary.getState().assets.find((a) => a.blob === source)
-            ?.id,
+          sourceId,
         },
       });
-      await useLibrary.getState().refresh();
+      await useLibrary.getState().refreshJobs();
     }
     for (let i = 0; i < 300; i++) {
-      const result = await retryPoll(() => adapter.poll(jobId, token));
+      const result = await retryPoll(async () => {
+        await ensureEnabled();
+        return adapter.poll(jobId, token);
+      });
       if (result.state === "failed") {
         const db = await getDB();
         const job = await db.get("jobs", jobId);
@@ -157,7 +207,7 @@ export async function generate(
             state: "failed",
             error: "Provider failed",
           });
-          await useLibrary.getState().refresh();
+          await useLibrary.getState().refreshJobs();
         }
         throw Error("Provider failed. Check content rules and credits.");
       }
@@ -172,7 +222,7 @@ export async function generate(
               state: result.state,
               error: result.message,
             });
-          await useLibrary.getState().refresh();
+          await useLibrary.getState().refreshJobs();
           if (adapter.id.startsWith("horde")) return "queued";
         }
         await wait(Math.min(30000, 4000 * 2 ** Math.floor(i / 5)));
@@ -183,6 +233,7 @@ export async function generate(
         const url = result.assetUrl!;
         if (!/^(https:\/\/|data:image\/)/.test(url))
           throw Error("Invalid media URL");
+        await ensureEnabled();
         const response = await fetch(url, {
           cache: "no-store",
           credentials: "omit",
