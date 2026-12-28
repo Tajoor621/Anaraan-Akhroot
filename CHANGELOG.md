@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Added offline Photo → Video and Extend for synthetic Gallery assets, including duration recovery for browser recordings.
+- Resolved references by encrypted asset ID across batch updates. Queue polling refreshes job records without reloading all media.
+- Recheck persisted Zero-cost settings before paid calls and guard deployment against stale revisions and competing branch publishes.
+
 ## 1.0.0 · Anaaar Akhroot
 
 - Renamed the installable studio. Added DOB self-declaration, encrypted local records, legacy migration, vault transfer and scoped wipe.
