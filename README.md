@@ -1,111 +1,74 @@
-# SpicyForge
+# Anaaar Akhroot
 
-**Mobile-first Spicy AI companion & visual creation platform for Android and iPhone.**
+An experimental, installable mobile studio for fictional adult characters, image and video generation, and private on-device enhancement. Built with React 19, TypeScript, Vite, Tailwind, Zustand, idb, WebCrypto and vite-plugin-pwa. No application server or operator API key.
 
-SpicyForge is a professional, local-first Progressive Web App built for adult-oriented AI expression. It combines private character-driven chat with text-to-image, image-to-image, and photo-to-video generation so users can turn ordinary ideas and photos into polished, high-tension Spicy visual assets—entirely on their own device.
+## First launch
 
-Designed for creators, role-players, and visual storytellers who need consistent characters, adult-capable generation, and full data control. Complex multi-model workflows are simplified into an installable PWA: create persistent characters, chat with memory, generate images and short videos, extend clips, and keep everything in a private on-device gallery.
+Use HTTPS and a modern Android or iPhone browser. In Chrome choose Install app. In Safari choose Share → Add to Home Screen. Let the first online load finish before going offline. The precache includes local inference and video runtimes and is approximately 60 MiB before compression. Share Target availability depends on the installed browser. Use the file picker on iOS.
 
-By keeping assets, API keys, and conversations on the user’s phone (with optional Bring-Your-Own-Key providers), SpicyForge avoids recurring operator fees. Online generation remains subject to provider policies and pricing. The result is a focused, installable tool that turns fragmented creative impulses into coherent Spicy content ready for personal use or further production.
+Declare a real date of birth and choose a passphrase of at least 12 characters. The local-calendar check is self-declared, not identity verification. The app retains the adult result, verification time and method, never the date. Under-18 submissions cannot create a vault. Unlock requires the existing passphrase. There is no recovery service.
 
----
+[Migration and host transfer](MIGRATION.md) · [Release notes](CHANGELOG.md)
 
-### Short About (for profile / store description)
+## Studio
 
-SpicyForge is a private, installable mobile PWA for adult AI companions and visual creation. Character chat, text-to-image, and photo-to-video—all local-first, encrypted, and under your control. Spicy by default. $0 operator cost. Android + iPhone.
-
----
-
-## Core principles
-
-- **Spicy content generation is mandatory / default** after 18+ attestation.
-- **$0 operator cost**. Deploy free to GitHub Pages or Cloudflare Pages.
-- All data, keys, characters and media stay on the device (IndexedDB + WebCrypto).
-- Hard client-side safety blocks for prohibited categories before any network call.
-
-## Features (current)
-
-| Module | Status |
-|--------|--------|
-| 18+ Age gate + passphrase key vault | ✅ |
-| Spicy mode (default ON) | ✅ |
-| Provider key entry + ToS acknowledgment | ✅ |
-| Text → Image (BYOK) | Pollinations, Venice, fal.ai, Replicate |
-| Photo → Video | ✅ (UI + flow; requires i2v-capable key) |
-| Character vault | ✅ |
-| Per-character chat memory | ✅ |
-| Gallery (search, favorites, export JSON) | ✅ |
-| Local safety pre-flight | ✅ |
-| PWA install + offline shell + Share Target meta | ✅ |
-| Video extend / full WebCodecs stitch | 🚧 stub |
-| Local WebGPU (Diffusers.js) | 🚧 stub |
-| Streaming LLM chat adapter | 🚧 placeholder replies |
-
-## Deploy to GitHub Pages
-
-1. Repo is already configured for GitHub Actions.
-2. Go to **Settings → Pages → Source** and select **GitHub Actions**.
-3. The workflow builds with `GITHUB_PAGES=true` and publishes automatically.
-4. Open `https://tajoor621.github.io/spicyforge/` on your phone → **Add to Home Screen**.
-
-```bash
-npm install
-npm run dev
-GITHUB_PAGES=true npm run build
-```
+- **Generate** supports provider and model selection, supported sizes, style, optional fixed seeds, up to four sequential variants and model-dependent negatives. Weight notation such as `(sunlight:1.2)` passes through to the model. Interpretation and reproducibility vary. Estimates are per request, not quotes. Confirm current billing and terms before sending. Never retry a charged submission without checking provider history.
+- **Settings → Characters** stores descriptions, the last 30 distinct successful prompt drafts, seed, style and a synthetic reference. Personal AI Horde image requests can use that reference. LoRA identifiers are stored for future compatible models. No selected adapter uploads LoRAs. Chat data is retained with CHAT_ENABLED off.
+- **Photo → Video** and Extend take new, internally generated references. Extend sends the last frame and records a silent letterboxed combination. An unsuccessful stitch leaves the new clip available. Animated still uses one image request and local camera effects. AI video is separate.
+- **Queue** persists asynchronous Horde, fal.ai and Replicate jobs. Reopen Generate to check and collect results. Transient polling failures back off. Submissions are never automatically rebilled. Direct synchronous requests cannot resume after the browser kills the tab. Results may expire.
+- **Add File**, **Remix**, HD portrait and **Enhance** process local files without a media proxy. File Studio uses lighting keywords and creative effects such as Floral, Collage and Comic. Use Gallery → Enhance to create a new copy. A failed or undone preview leaves the source intact.
+- **Gallery** searches prompts, tags, project and provider. It supports favorites, deletion, 24 results per page, page JSON export up to 24 MiB of raw assets, individual download and file sharing where the OS supports it. Downloads and Gallery exports are unencrypted. Do not confuse them with a vault backup.
+- **Settings** includes storage estimates, vault export, updates, locking and wipe. Wipe removes both database names, the app caches and its scoped service worker. Close other open tabs first. Previously exported files and provider-side histories are independent.
 
 ## Zero-cost ledger
 
-| Item | Cost |
-|------|------|
-| Hosting (GitHub Pages / Cloudflare Pages) | $0 |
-| Optional CORS Worker | $0 (free tier) |
-| Database / keys / gallery | $0 (on device) |
-| Generation | User allowance or credits for AI. Local Remix is free. WebGPU is planned. |
+| Workflow | Operator | User |
+|---|---|---|
+| Device vault, editing, enhancement, download, local recording | $0 | Device compute, storage and bandwidth |
+| AI Horde guest or personal key | $0 | Volunteer queue and kudos. Standard content only. Guest results may be shared for dataset use |
+| Pollinations Classic | $0 | Limited standard access. Verification or capacity restrictions can prevent browser requests |
+| Authenticated Pollinations, Venice, fal.ai, Replicate and AI video | $0 | BYOK or user-authorized account credits. Disabled in Zero-cost mode, which defaults on |
+| Hosting and CI | $0 within published free limits | No subscription required by the app |
 
-## Safety & ToS
+Spicy mode and Zero-cost mode are independent. Spicy starts on for verified adults. A free route does not guarantee permission for adult content. No automatic fallback to a paid route. Free tiers often prohibit adult content. Paid access also requires an eligible model and compliance with provider rules. Local text-to-image WebGPU generation remains a stub.
 
-- Blocking age gate.
-- Local keyword + heuristic hard blocks (minors, non-consensual, etc.).
-- Provider ToS must be acknowledged when saving a key.
-- Free tiers frequently ban adult content — use paid BYOK accounts that allow it.
+Prices are estimates from the [Venice catalog](https://api.venice.ai/api/v1/models?type=image), [Pollinations](https://gen.pollinations.ai/docs), [fal.ai](https://fal.ai/models) and [Replicate](https://replicate.com/explore). They can change. Pollinations places prompts in request URLs. Never include private details. The authenticated connection uses OAuth with PKCE. No backend secret is bundled.
 
-## Next improvements
+## Safety and privacy
 
-- Tune provider adapters to current adult-friendly APIs.
-- Full WebCodecs video extend + stitch.
-- Streaming chat model adapter.
-- Real maskable icons + Share Target polish.
+Generation is for fictional or synthetic consenting adults only. No minors or age ambiguity, sexualized real people, undressing, coercion, intimate abuse, bestiality, extreme violence or impersonation. Consent and local normalized text checks run before generation. Keyword heuristics cannot recognize every language, identity or evasion. Provider moderation and terms still apply.
 
-MIT. Generated media and API keys belong to the user.
+Device imports, shared photos, local edits, enhancement outputs and legacy media are ineligible for remote generation. Only new app-generated references can be sent. This is a provenance check, not biometric identification. No age estimation or face-count model is shipped. Keep real-person edits non-sexual and obtain permission. The protection circle is manual and stationary. No automatic face replacement or reconstruction.
 
-## Offline HD studio
+Records in the character, session, asset, provider, job and audit stores use AES-GCM with a per-vault PBKDF2 salt. Store identifiers, the verifier, vault preferences and age result remain readable. The local audit retains blocked event type and timestamp, pruned on unlock and audit writes after 30 days. The service worker temporarily stages a shared file in Cache Storage until unlock. Other apps on the same origin share browser storage permissions. Use an isolated production origin. Do not publish private files or prompts in issue reports.
 
-Open Generate → Remix · $0 → HD portrait. Choose a clearly adult, consenting subject, confirm permission, select a lighting template and tap the face in the preview. Adjust the radius to keep the tint outside that region. The circle is stationary, so allow room for motion in a clip. Natural HD leaves the entire frame untinted. Spicy mode adds Velvet dusk and Neon lounge.
+## Enhancement and licensing
 
-- Photos retain their framing and export to PNG at up to 3840 pixels on the long edge. Select a limit at least as large as the original to avoid downsampling. Low resolution sources stay at their original size.
-- Videos use browser recording, up to 1920 pixels on the long edge and 30 seconds, silent and re-encoded. Format and performance depend on the device. Keep the page visible.
-- Assign project names in Gallery, filter by project, download, or use Share on supported phones. Only share with permission. Exports may contain sensitive material.
-- The local studio uses Canvas effects, not identity recognition or generative AI. It does not reconstruct missing facial details. BYOK generation sends prompts and reference media to the provider and can incur charges. Only the stored API keys are encrypted by the vault.
+| Component | Source and license | Use |
+|---|---|---|
+| Real-ESRGAN general x4v3 | [Official release](https://github.com/xinntao/Real-ESRGAN/releases/tag/v0.2.5.0), [BSD-3-Clause project license](public/models/LICENSE.txt) | Converted compact SRVGG network. No face model |
+| ONNX Runtime Web | [MIT](https://github.com/microsoft/onnxruntime/blob/main/LICENSE) | WebGPU with single-thread WASM fallback |
+| Mediabunny | [MPL-2.0](https://github.com/Vanilagy/mediabunny) | WebCodecs decode and MP4 encoding |
+| ffmpeg.wasm | [Wrapper and core licensing](https://ffmpegwasm.netlify.app/docs/faq/) | Local fallback. Wrapper MIT. FFmpeg and linked codecs including x264 have separate GPL obligations. Review distribution, source and patent requirements before commercial deployment |
 
-Run the production preview at /spicyforge/ with GITHUB_PAGES=true. With Playwright and Chromium installed, run node tests/portrait.cjs and node tests/remix.cjs. Set TEST_VIDEO to a short local WebM to exercise video processing.
+To reproduce the model, install Python numpy and onnx, download the official realesr-general-x4v3.pth with SHA-256 8dc7edb9ac80ccdc30c3a5dca6616509367f05fbc184ad95b731f05bece96292 and run `python3 scripts/export.py /path/to/checkpoint.pth`. Keep the license with redistributions.
 
-## Generate with Pollinations
+Photo processing uses padded 96-pixel tiles with overlap blending. 2× and 8× resample the 4× inference signal, not separate learned scales. The detail residual is bounded to 12 channel levels before tone adjustment. The protected center uses the resampled source. Sliders control smoothing, unsharp detail, contrast, exposure, dehaze and warmth. They cannot recover true lost detail. Maximum output 16 MP and 8192 pixels on either side. Large mobile jobs can be slow.
 
-1. Open Generate → Image or Text → Video. Type a prompt and tap Connect Pollinations · API key. You can also select Pollinations in Settings.
-2. Read and accept the terms. Choose Connect Pollinations, sign in, review your budget and allow generation access. Use the same browser tab to return and unlock your vault. SpicyForge uses authorization code + PKCE. Only the resulting encrypted credential is saved in IndexedDB. No operator secret or account is bundled.
-3. Confirm consent and submit. Check your account allowance first. Z-Image Turbo can use available Quest credits and may consume paid credit if enabled. The current catalog does not guarantee free generation. Safe filtering is requested. Prompts appear in provider URLs and may be logged or embedded in metadata.
-4. Animated still creates a 4-second local zoom clip from one generated image. It costs one image request. AI video generates 5 seconds of silent Wan 2.2 Fast footage at 480p and requires separate paid confirmation. Photo → Video still requires a compatible fal.ai or Replicate key. Remix works offline without credits.
-5. Classic is a limited, unauthenticated endpoint. It may reject browser requests for missing verification or capacity. No request automatically retries through a paid model. Reconnect in Settings if a key expires. Removing it locally does not revoke it at Pollinations.
+Silent video processing caps input at 30 seconds and 180 MiB. Target 1080p or 4K fits the original aspect inside a landscape or portrait frame. 6 Mbps output, temporal blending, optional FFmpeg stabilization and blended 60 fps interpolation. Actual codec support and memory vary. WebCodecs pauses when hidden and continues on visibility return. Closing the tab loses in-memory progress.
 
-Run node tests/prompt.cjs and node tests/pollinations.cjs against the Pages preview with Playwright and Chromium. OAuth and media responses are simulated. Set TEST_VIDEO to a short WebM to include the paid video confirmation test. See [authentication](https://github.com/pollinations/pollinations/blob/main/APIDOCS.md) and the live [image](https://gen.pollinations.ai/image/models) and [video](https://gen.pollinations.ai/video/models) catalogs.
+## Build and deployment
 
-## Free guest access and file workflows
+Use Node 22.18+ or 24. Run `npm ci`, `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`, `npx playwright install chromium` and `npm run test:e2e`. The test runner starts its own preview. Set CHROMIUM_PATH to use a system browser. Playwright simulates provider responses and sharing, and processes local fixture media. Production source maps are disabled. The development server has no service worker.
 
-Generate → Image or Text → Video → Animated still offers AI Horde guest access using its documented public anonymous key. No personal secret is bundled. This route requests standard filtered content only. Volunteer workers process prompts and anonymous results may be shared for dataset use. Do not send sensitive or intimate content. Wait times vary and may exceed an hour. If a job is queued, return to Generate → Check & save result after unlocking. Results can expire. Forget request removes the local record only.
+Set VITE_CONTACT_EMAIL to an actual monitored reporting address. On GitHub Actions set the repository variable CONTACT_EMAIL. Until set, the UI links to the repository issue tracker. This link may become inaccessible after privatization. Never put a private key into a VITE_ variable.
 
-For a personal key, open Settings → Add free AI Horde key → Get a free AI Horde key. Paste your own key, accept the terms and choose Encrypt & save. Personal photo edits send a 512 × 512 square WebP crop and prompt to AI Horde with sharing disabled. Browser WebP encoding support is required. Worker privacy cannot be guaranteed.
+Set APP_BASE to a slash-delimited path, default /. GITHUB_PAGES=true selects the existing project path. For the public source repository choose Settings → Pages → Source → GitHub Actions. Branch-based publishing can race the workflow and expose raw TypeScript. The Actions deployment job skips private repositories.
 
-Generate → Add File opens a picture or video from your device. Choose picture, video or AI image edit and enter a prompt before generating. Local effects understand Warm, Gold, Moonlight, Natural and Neon, plus Floral or Collage for stills and Comic for photo animation. Local video edits are silent, up to 30 seconds. Picture output from a video uses its last frame. Local effects do not use an AI model. Gallery provides Download and Share on both pictures and videos. Where the native share sheet is unavailable, download first and share from Files.
+### Private repository plan
 
-Run node tests/files.cjs with the Chromium setup above. It uses simulated AI Horde responses and a simulated share sheet, actual downloads and real browser rendering. Supply TEST_VIDEO for video input cases.
+Use Cloudflare Pages Free with the private repository or direct upload of dist. See [Git integration](https://developers.cloudflare.com/pages/configuration/git-integration/), [Direct Upload](https://developers.cloudflare.com/pages/get-started/direct-upload/) and [current limits](https://developers.cloudflare.com/pages/platform/limits/). Checked limits include 500 builds/month, one concurrent build, 20-minute build timeout, 20,000 files and 25 MiB per file. The build splits the FFmpeg runtime to stay below this limit. Keep billing limits in place. Check the host's terms for the intended use. A private repository does not make the site private.
+
+1. Before making the repository private, authorize the host for this repository only, or create a Direct Upload project. No domain purchase is needed.
+2. Build with APP_BASE=/, Node 22.18+ and VITE_CONTACT_EMAIL. Use `npm ci && npm run lint && npm run typecheck && npm test && npm run build`. For direct upload also run Playwright before uploading dist. For Git integration require these smoke tests as a protected branch check before merging. No Worker or server is needed.
+3. Check manifest, service worker, OAuth return path, offline reload and backup restore on the new HTTPS origin. Transfer each device's vault before retiring the previous URL. Do not switch until tested.
