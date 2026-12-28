@@ -1,3 +1,4 @@
+import { guest, horde } from "./horde";
 import { pollinationsKeyProvider, pollinationsProvider } from "./pollinations";
 import { remote } from "./remote";
 import type { GenerationProvider } from "./types";
@@ -20,6 +21,8 @@ const localWebGPU: GenerationProvider = {
 };
 
 const providers: Record<string, GenerationProvider> = {
+  [guest.id]: guest,
+  horde: horde(true),
   [pollinationsProvider.id]: pollinationsProvider,
   [pollinationsKeyProvider.id]: pollinationsKeyProvider,
   venice: veniceProvider,

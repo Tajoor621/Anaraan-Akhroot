@@ -1,0 +1,103 @@
+import type { GenerationProvider, JobStatus } from "./types";
+import { dataURL } from "./remote";
+const base = "https://aihorde.net/api/v2/generate/";
+const agent = "SpicyForge:1.0:github.com/Tajoor621/spicyforge";
+
+async function request(path: string, body?: object, key?: string) {
+  const response = await fetch(base + path, {
+    cache: "no-store",
+    credentials: "omit",
+    redirect: "error",
+    referrerPolicy: "no-referrer",
+    headers: {
+      "Client-Agent": agent,
+      ...(key ? { apikey: key, "Content-Type": "application/json" } : {}),
+    },
+    ...(body ? { method: "POST", body: JSON.stringify(body) } : {}),
+  });
+  if (!response.ok) {
+    if (response.status === 429)
+      throw Error("AI Horde is busy. Wait before requesting another image.");
+    if (response.status === 401 || response.status === 403)
+      throw Error(
+        "AI Horde denied this request. Check your key and content rules.",
+      );
+    throw Error(
+      "AI Horde returned HTTP " +
+        response.status +
+        ". Check the prompt and try later.",
+    );
+  }
+  return response.json();
+}
+export function horde(personal: boolean): GenerationProvider {
+  return {
+    id: personal ? "horde" : "horde-guest",
+    label: personal ? "AI Horde · Free personal key" : "AI Horde · $0 guest",
+    capabilities: personal ? ["t2i", "i2i"] : ["t2i"],
+    adultAllowed: false,
+    tosUrl: "https://aihorde.net/terms",
+    async submit(req, key) {
+      if (personal && (!key || key === "0000000000"))
+        throw Error("Enter your personal AI Horde key in Settings.");
+      if (!personal && req.refImageBlob)
+        throw Error("Guest mode does not accept uploads.");
+      const source = req.refImageBlob;
+      const result = await request(
+        "async",
+        {
+          prompt: req.prompt,
+          nsfw: false,
+          censor_nsfw: true,
+          shared: !personal,
+          trusted_workers: true,
+          r2: true,
+          models: ["Juggernaut XL", "Lyriel", "stable_diffusion"],
+          params: {
+            width: 512,
+            height: 512,
+            steps: 18,
+            n: 1,
+            ...(source ? { denoising_strength: 0.5 } : {}),
+          },
+          ...(source
+            ? {
+                source_processing: "img2img",
+                source_image: (await dataURL(source)).split(",")[1],
+              }
+            : {}),
+        },
+        personal ? key : "0000000000",
+      );
+      if (!result.id) throw Error("AI Horde did not return a job ID.");
+      return { jobId: result.id };
+    },
+    async poll(job): Promise<JobStatus> {
+      const id = encodeURIComponent(job);
+      const check = await request("check/" + id);
+      if (check.faulted) throw Error("AI Horde could not complete this job.");
+      if (!check.done)
+        return {
+          state: "queued",
+          message:
+            "AI Horde queue · " +
+            (check.queue_position ?? "pending") +
+            " ahead · " +
+            Math.ceil((check.wait_time || 0) / 60) +
+            " min estimated. Check again later, before results expire.",
+        };
+      const result = await request("status/" + id);
+      const item = result.generations?.[0];
+      if (!item?.img || item.censored || item.state === "censored")
+        throw Error("AI Horde returned no usable image.");
+      const assetUrl = String(item.img);
+      return {
+        state: "done",
+        assetUrl: assetUrl.startsWith("https://")
+          ? assetUrl
+          : "data:image/webp;base64," + assetUrl,
+      };
+    },
+  };
+}
+export const guest = horde(false);

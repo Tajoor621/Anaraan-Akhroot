@@ -99,3 +99,13 @@ Run the production preview at /spicyforge/ with GITHUB_PAGES=true. With Playwrig
 5. Classic is a limited, unauthenticated endpoint. It may reject browser requests for missing verification or capacity. No request automatically retries through a paid model. Reconnect in Settings if a key expires. Removing it locally does not revoke it at Pollinations.
 
 Run node tests/prompt.cjs and node tests/pollinations.cjs against the Pages preview with Playwright and Chromium. OAuth and media responses are simulated. Set TEST_VIDEO to a short WebM to include the paid video confirmation test. See [authentication](https://github.com/pollinations/pollinations/blob/main/APIDOCS.md) and the live [image](https://gen.pollinations.ai/image/models) and [video](https://gen.pollinations.ai/video/models) catalogs.
+
+## Free guest access and file workflows
+
+Generate → Image or Text → Video → Animated still offers AI Horde guest access using its documented public anonymous key. No personal secret is bundled. This route requests standard filtered content only. Volunteer workers process prompts and anonymous results may be shared for dataset use. Do not send sensitive or intimate content. Wait times vary and may exceed an hour. If a job is queued, return to Generate → Check & save result after unlocking. Results can expire. Forget request removes the local record only.
+
+For a personal key, open Settings → Add free AI Horde key → Get a free AI Horde key. Paste your own key, accept the terms and choose Encrypt & save. Personal photo edits send a 512 × 512 square WebP crop and prompt to AI Horde with sharing disabled. Browser WebP encoding support is required. Worker privacy cannot be guaranteed.
+
+Generate → Add File opens a picture or video from your device. Choose picture, video or AI image edit and enter a prompt before generating. Local effects understand Warm, Gold, Moonlight, Natural and Neon, plus Floral or Collage for stills and Comic for photo animation. Local video edits are silent, up to 30 seconds. Picture output from a video uses its last frame. Local effects do not use an AI model. Gallery provides Download and Share on both pictures and videos. Where the native share sheet is unavailable, download first and share from Files.
+
+Run node tests/files.cjs with the Chromium setup above. It uses simulated AI Horde responses and a simulated share sheet, actual downloads and real browser rendering. Supply TEST_VIDEO for video input cases.

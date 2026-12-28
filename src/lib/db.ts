@@ -56,6 +56,7 @@ export interface ProviderKey {
 }
 
 export interface Job {
+  pending?: { prompt: string; spicy: boolean; clip: boolean; model: string };
   id: string;
   state: "queued" | "running" | "done" | "failed";
   providerId: string;

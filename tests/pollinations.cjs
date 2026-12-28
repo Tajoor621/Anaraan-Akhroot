@@ -17,6 +17,7 @@ const { chromium } = require("playwright"),
     await fill("repeat", "1234567890xx");
     await btn("Create vault");
     const assert = require("node:assert");
+    await p.locator("form select").selectOption("pollinations-free");
     const requests = [];
     await p.route("https://image.pollinations.ai/**", (r) => {
       requests.push(r.request());

@@ -118,29 +118,33 @@ export default function Gallery({
           <p>{a.prompt}</p>
           <div className="row">
             <button onClick={() => remix(a.blob)}>Remix · $0</button>
-            {typeof navigator.share === "function" && (
-              <button
-                onClick={async () => {
-                  const type = a.mime.split(";")[0];
-                  const file = new File(
-                    [a.blob],
-                    "SpicyForge-" + a.ts + "." + type.split("/")[1],
-                    { type },
-                  );
-                  try {
-                    if (!navigator.canShare?.({ files: [file] })) throw Error();
-                    await navigator.share({ files: [file] });
-                  } catch (err) {
-                    if ((err as Error).name !== "AbortError")
-                      alert(
-                        "This device cannot share this format. Use Download.",
-                      );
-                  }
-                }}
-              >
-                Share
-              </button>
-            )}
+
+            <button
+              onClick={async () => {
+                const type = a.mime.split(";")[0];
+                const file = new File(
+                  [a.blob],
+                  "SpicyForge-" + a.ts + "." + type.split("/")[1],
+                  { type },
+                );
+                try {
+                  if (
+                    !navigator.share ||
+                    (navigator.canShare &&
+                      !navigator.canShare({ files: [file] }))
+                  )
+                    throw Error();
+                  await navigator.share({ files: [file] });
+                } catch (err) {
+                  if ((err as Error).name !== "AbortError")
+                    alert(
+                      "Download this file and share it from Files or Photos. For native sharing, try opening SpicyForge in Safari or Chrome.",
+                    );
+                }
+              }}
+            >
+              Share
+            </button>
             <button
               onClick={() => {
                 const link = document.createElement("a");
@@ -150,7 +154,9 @@ export default function Gallery({
                   a.ts +
                   "." +
                   a.mime.split("/")[1].split(";")[0];
+                document.body.append(link);
                 link.click();
+                link.remove();
                 setTimeout(() => URL.revokeObjectURL(link.href), 30000);
               }}
             >

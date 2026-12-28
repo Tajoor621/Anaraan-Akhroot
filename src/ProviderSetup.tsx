@@ -35,6 +35,10 @@ export default function ProviderSetup({
             return;
           }
           const secret = String(new FormData(form).get("secret")).trim();
+          if (id === "horde" && secret === "0000000000")
+            return notify(
+              "Guest access is already included. Use your personal key here.",
+            );
           if (!secret) return notify("Enter your API key.");
           try {
             const keyCiphertext = await encrypt(secret, key);
@@ -66,7 +70,10 @@ export default function ProviderSetup({
         >
           {listProviders()
             .filter(
-              (p) => p.id !== "local-webgpu" && p.id !== "pollinations-free",
+              (p) =>
+                p.id !== "horde-guest" &&
+                p.id !== "local-webgpu" &&
+                p.id !== "pollinations-free",
             )
             .map((p) => (
               <option key={p.id} value={p.id}>
@@ -74,6 +81,22 @@ export default function ProviderSetup({
               </option>
             ))}
         </select>
+        {id === "horde" && (
+          <>
+            <a
+              href="https://aihorde.net/register"
+              target="_blank"
+              rel="noreferrer"
+            >
+              Get a free AI Horde key ↗
+            </a>
+            <p>
+              Guest access is built in. A personal key also enables photo
+              editing. Volunteer workers process requests. Never send private or
+              intimate media.
+            </p>
+          </>
+        )}
         {id === "pollinations" && (
           <>
             <p>
