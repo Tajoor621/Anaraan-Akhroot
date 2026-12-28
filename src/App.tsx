@@ -1,3 +1,4 @@
+import TemplateStudio from "./TemplateStudio";
 import { comfy } from "./lib/providers/comfy";
 import Capacity from "./Capacity";
 import { managed, routes } from "./lib/studio";
@@ -7,7 +8,7 @@ import { CHAT_ENABLED, CONTACT_EMAIL, REPOSITORY } from "./config";
 import { catalog, styles } from "./lib/catalog";
 import { freeProvider } from "./lib/policy";
 import { backup, saveSettings } from "./lib/db";
-import { getDB } from "./lib/db";
+import { getDB, type Job } from "./lib/db";
 import FileStudio from "./FileStudio";
 import { guest } from "./lib/providers/horde";
 
@@ -94,7 +95,13 @@ function Studio() {
   const [file, attach] = useState<File>();
   const picker = useRef<HTMLInputElement>(null);
   const [local, showLocal] = useState(false);
-  const [tab, open] = useState("Generate"),
+  const [tab, open] = useState(
+      location.search.includes("templates")
+        ? "Templates"
+        : location.search.includes("gallery")
+          ? "Gallery"
+          : "Generate",
+    ),
     [video, mode] = useState(false),
     [sourceId, setSourceId] = useState<string>(),
     [prompt, write] = useState(""),
@@ -176,11 +183,49 @@ function Studio() {
   const reference = assets.find(
     (a) => a.synthetic && a.id === selected?.avatarBlobId,
   );
+  async function collectJob(j: Job, watch = false) {
+    const account =
+      [...routes, comfy].find((r) => r.id === j.providerId) ??
+      (j.providerId === guest.id
+        ? guest
+        : providers.find((p) => p.id === j.providerId));
+    if (!account || !j.pending)
+      return say("Reconnect the provider key in Settings.");
+    work(true);
+    say(watch ? "Watching queue for up to two minutes…" : "Checking queue…");
+    try {
+      const data = j.pending;
+      const resumed = await generate(
+        account,
+        s.sessionKey!,
+        data.prompt,
+        data.spicy,
+        true,
+        data.sourceId,
+        data.output ?? (data.clip ? "clip" : "image"),
+        say,
+        j,
+        undefined,
+        watch,
+      );
+      if (resumed === "queued")
+        return say("Still queued. Your job is saved; check again later.");
+      say("Saved to Gallery");
+      open("Gallery");
+    } catch (err) {
+      say((err as Error).message);
+    } finally {
+      work(false);
+    }
+  }
   return (
     <>
       <header>
-        <h2>
-          <span className="gold">Anaaar</span> Akhroot
+        <h2 className="brand-title">
+          <img src={import.meta.env.BASE_URL + "icons/icon-192.png"} alt="" />
+          <span>
+            <span className="gold">Anaaar</span> Akhroot
+          </span>
         </h2>
         <small>SPICY {s.spicyMode ? "ON" : "OFF"}</small>
       </header>
@@ -189,6 +234,17 @@ function Studio() {
       {tab === "Generate" && (
         <section>
           <Capacity />
+          <button
+            type="button"
+            className="primary"
+            disabled={busy}
+            onClick={() => {
+              open("Templates");
+              say("");
+            }}
+          >
+            Creative templates · Edit & morph
+          </button>
           {jobs
             .filter((j) => j.pending && allowed(j.providerId))
             .map((j) => (
@@ -197,46 +253,14 @@ function Studio() {
                   {j.state} · {j.providerId} · {j.pending!.prompt.slice(0, 60)}
                 </strong>
                 <p>{j.error ?? "Request sent."} Queue saved on this device.</p>
+                <button disabled={busy} onClick={() => void collectJob(j)}>
+                  Check & save result
+                </button>
                 <button
                   disabled={busy}
-                  onClick={async () => {
-                    const account =
-                      [...routes, comfy].find((r) => r.id === j.providerId) ??
-                      (j.providerId === guest.id
-                        ? guest
-                        : providers.find((p) => p.id === j.providerId));
-                    if (!account)
-                      return say("Reconnect the provider key in Settings.");
-                    work(true);
-                    say("Checking queue…");
-                    try {
-                      const data = j.pending!;
-                      const resumed = await generate(
-                        account,
-                        s.sessionKey!,
-                        data.prompt,
-                        data.spicy,
-                        true,
-                        data.sourceId,
-                        data.clip ? "clip" : "image",
-                        say,
-                        j,
-                      );
-                      if (resumed === "queued") {
-                        say("Still queued");
-                        return;
-                      }
-
-                      say("Saved to Gallery");
-                      open("Gallery");
-                    } catch (err) {
-                      say((err as Error).message);
-                    } finally {
-                      work(false);
-                    }
-                  }}
+                  onClick={() => void collectJob(j, true)}
                 >
-                  Check & save result
+                  Watch queue · 2 minutes
                 </button>
                 <button
                   disabled={busy}
@@ -870,6 +894,19 @@ function Studio() {
           )}
         </section>
       )}
+      {tab === "Templates" && (
+        <TemplateStudio
+          initial={file}
+          onBusy={work}
+          done={() => {
+            attach(undefined);
+            say("Saved to Gallery");
+            open("Gallery");
+            window.scrollTo(0, 0);
+          }}
+          generate={(text) => draft(text, false)}
+        />
+      )}
       {tab === "Enhance" && (
         <Enhance
           initial={input}
@@ -1022,6 +1059,7 @@ function Studio() {
       <nav>
         {[
           "Generate",
+          "Templates",
           "Enhance",
           ...(CHAT_ENABLED ? ["Chat"] : []),
           "Gallery",
@@ -1029,6 +1067,7 @@ function Studio() {
         ].map((name) => (
           <button
             key={name}
+            disabled={busy}
             aria-pressed={tab === name}
             onClick={() => {
               if (name === "Settings") setupMode("venice");

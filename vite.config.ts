@@ -5,7 +5,9 @@ import tailwindcss from "@tailwindcss/vite";
 
 const base =
   process.env.APP_BASE ||
-  (process.env.GITHUB_PAGES === "true" ? `/${process.env.GITHUB_REPOSITORY?.split("/").pop() ?? "Anaraan-Akhroot"}/` : "/");
+  (process.env.GITHUB_PAGES === "true"
+    ? `/${process.env.GITHUB_REPOSITORY?.split("/").pop() ?? "Anaraan-Akhroot"}/`
+    : "/");
 
 export default defineConfig({
   base,
@@ -35,6 +37,16 @@ export default defineConfig({
           {
             name: "Generate",
             url: base + "?generate",
+            icons: [{ src: "icons/icon-192.png", sizes: "192x192" }],
+          },
+          {
+            name: "Creative Templates",
+            url: base + "?templates",
+            icons: [{ src: "icons/icon-192.png", sizes: "192x192" }],
+          },
+          {
+            name: "Gallery",
+            url: base + "?gallery",
             icons: [{ src: "icons/icon-192.png", sizes: "192x192" }],
           },
         ],

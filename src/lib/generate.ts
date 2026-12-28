@@ -46,6 +46,7 @@ export async function generate(
   report?: (message: string) => void,
   resume?: Job,
   opts?: GenerationOptions,
+  watchQueue = false,
 ) {
   if (
     !verified(await getSettings()) ||
@@ -120,7 +121,9 @@ export async function generate(
     await useLibrary.getState().refresh();
     return;
   }
-  const adapter = getProvider(provider.id)!;
+  const adapter = getProvider(provider.id);
+  if (!adapter)
+    throw Error("Unknown generation provider. Select another route.");
   const capability = source
     ? ["horde", "comfy"].includes(provider.id)
       ? "i2i"
@@ -215,6 +218,7 @@ export async function generate(
           prompt,
           spicy,
           clip: output === "clip",
+          output,
           model: opts?.model ?? capability,
           seed: opts?.seed,
           sourceId,
@@ -222,6 +226,7 @@ export async function generate(
       });
       await useLibrary.getState().refreshJobs();
     }
+    const watchUntil = watchQueue ? Date.now() + 120000 : 0;
     for (let i = 0; i < 300; i++) {
       const result = await retryPoll(async () => {
         await ensureEnabled();
@@ -252,7 +257,12 @@ export async function generate(
               error: result.message,
             });
           await useLibrary.getState().refreshJobs();
-          if (studio || adapter.id.startsWith("horde")) return "queued";
+          if (
+            (studio || adapter.id.startsWith("horde")) &&
+            (!watchQueue || Date.now() >= watchUntil)
+          )
+            return "queued";
+          if (watchQueue && Date.now() >= watchUntil) return "queued";
         }
         await wait(Math.min(30000, 4000 * 2 ** Math.floor(i / 5)));
         continue;
@@ -264,6 +274,7 @@ export async function generate(
           throw Error("Invalid media URL");
         await ensureEnabled();
         const response = await fetch(url, {
+          signal: AbortSignal.timeout(120000),
           cache: "no-store",
           credentials: "omit",
         });

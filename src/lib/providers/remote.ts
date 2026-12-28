@@ -9,6 +9,7 @@ export function dataURL(blob: Blob) {
 }
 export async function api(url: string, authorization: string, body?: unknown) {
   const response = await fetch(url, {
+    signal: AbortSignal.timeout(60000),
     redirect: "error",
     cache: "no-store",
     headers: {

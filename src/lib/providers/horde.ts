@@ -6,6 +6,7 @@ const agent = `Anaaar Akhroot:1.0:github.com/${REPOSITORY}`;
 
 async function request(path: string, body?: object, key?: string) {
   const response = await fetch(base + path, {
+    signal: AbortSignal.timeout(45000),
     cache: "no-store",
     credentials: "omit",
     redirect: "error",

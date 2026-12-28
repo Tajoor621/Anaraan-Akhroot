@@ -4,6 +4,7 @@ import { getDB, logAudit } from "./lib/db";
 import { preflight } from "./lib/safety";
 import { portrait, type Look } from "./lib/portrait";
 import { remix } from "./lib/remix";
+import { defaults, renderTemplate, templates } from "./lib/creative";
 import { lastFrame } from "./lib/video";
 import { useLibrary } from "./stores/library";
 import { useSettings } from "./stores/settings";
@@ -66,7 +67,12 @@ export default function FileStudio({
           {
             const input =
               video && target === "image" ? await lastFrame(file) : file;
-            if (!look && !effect && !animate)
+            if (
+              !look &&
+              !effect &&
+              !animate &&
+              !(comic && video && target === "video")
+            )
               throw Error("Include a lighting keyword or choose one below.");
             const lit = look
               ? await portrait(
@@ -76,17 +82,24 @@ export default function FileStudio({
                   1920,
                 )
               : input;
-            const blob = animate
-              ? await remix(
-                  lit,
-                  comic ? "Comic video" : "Live photo",
-                  spicyMode,
-                  "",
-                  720,
-                )
-              : effect
-                ? await remix(lit, effect, spicyMode, "", 1080)
-                : lit;
+            const blob =
+              comic && video && target === "video"
+                ? await renderTemplate(
+                    templates.find((t) => t.id === "comic-motion")!,
+                    { ...defaults, ratio: "9:16", width: 432 },
+                    input,
+                  )
+                : animate
+                  ? await remix(
+                      lit,
+                      comic ? "Comic video" : "Live photo",
+                      spicyMode,
+                      "",
+                      720,
+                    )
+                  : effect
+                    ? await remix(lit, effect, spicyMode, "", 1080)
+                    : lit;
             await (
               await getDB()
             ).add("assets", {
@@ -164,7 +177,7 @@ export default function FileStudio({
                 "Gold",
                 "Natural",
                 ...(spicyMode ? ["Neon"] : []),
-                ...(animate
+                ...(target === "video"
                   ? ["Comic"]
                   : target === "image"
                     ? ["Floral", "Collage"]
@@ -188,7 +201,12 @@ export default function FileStudio({
                 ? comic
                   ? "Comic video"
                   : "Live photo"
-                : (effect ?? (!look ? "Choose an effect" : ""))}
+                : (effect ??
+                  (comic && target === "video"
+                    ? "Comic video"
+                    : !look
+                      ? "Choose an effect"
+                      : ""))}
             </p>
           </>
         }

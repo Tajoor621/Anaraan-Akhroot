@@ -22,6 +22,7 @@ async function run() {
       "portrait",
       "remix",
       "enhance",
+      "templates",
     ]) {
       console.log("Running", name);
       await new Promise((ok, fail) =>

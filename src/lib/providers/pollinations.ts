@@ -31,6 +31,7 @@ export const pollinationsProvider: GenerationProvider = {
       safe: "true",
     }).toString();
     const response = await fetch(url, {
+      signal: AbortSignal.timeout(120000),
       cache: "no-store",
       credentials: "omit",
       referrerPolicy: "no-referrer",

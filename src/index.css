@@ -242,3 +242,56 @@ form img {
 input[hidden] {
   display: none;
 }
+
+.brand-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.brand-title img {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  object-fit: cover;
+}
+.template-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 9px;
+}
+.template-grid button {
+  display: grid;
+  align-content: start;
+  gap: 7px;
+  padding: 6px;
+  text-align: left;
+  font-size: 12px;
+  min-width: 0;
+}
+.template-grid button[aria-pressed="true"] {
+  outline: 1px solid var(--gold);
+}
+.template-swatch {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1.3;
+  border-radius: 9px;
+  color: #fff9ed;
+  font-size: 28px;
+}
+.template-swatch span {
+  text-shadow: 0 2px 12px #171c26aa;
+}
+nav button {
+  font-size: 12px;
+  min-width: 0;
+  padding-inline: 2px;
+}
+@media (max-width: 350px) {
+  nav button {
+    font-size: 10px;
+  }
+  .template-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

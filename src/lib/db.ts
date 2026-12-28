@@ -70,6 +70,7 @@ export interface Job {
     prompt: string;
     spicy: boolean;
     clip: boolean;
+    output?: "image" | "clip" | "ai-video";
     model: string;
   };
   id: string;

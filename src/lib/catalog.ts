@@ -6,6 +6,12 @@ export const styles = [
   "Oil painting",
   "Ink illustration",
   "Soft natural light",
+  "Botanical product photography, floral sticker composition",
+  "Fashion editorial collage, layered paper textures",
+  "Graphic novel ink, halftone shading",
+  "Minimal studio poster, refined typography-free composition",
+  "Golden hour, warm cinematic portrait",
+  "Neon chrome, vivid color and rim lighting",
 ];
 export interface Choice {
   model: string;

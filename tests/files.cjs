@@ -56,6 +56,18 @@ const { chromium } = require("playwright"),
     await p.getByText("horde-guest · 1 completed locally").waitFor();
     assert.equal(calls[0].headers().apikey, "0000000000");
     assert(!calls[0].postDataJSON().source_image);
+    // Recheck an existing volunteer job without submitting it twice.
+    checks = -1;
+    await p.locator("textarea:visible").fill("botanical still life");
+    await p.locator("form input[type=checkbox]").first().check();
+    await p.locator("form input[type=checkbox]").last().check();
+    await btn("Generate image");
+    await p.getByText(/Queued in AI Horde/).waitFor();
+    await btn("Watch queue · 2 minutes");
+    await p.locator("article img").nth(1).waitFor();
+    assert.equal(calls.length, 2);
+    console.log("Queue watch collects result without another submission");
+
     await p.evaluate(() => {
       window.sent = [];
       Object.defineProperty(navigator, "canShare", { value: () => true });
@@ -95,7 +107,7 @@ const { chromium } = require("playwright"),
       );
       console.log(file, kind, "download and share OK");
     }
-    assert.equal(calls.length, 1);
+    assert.equal(calls.length, 2);
     await btn("Settings");
     await btn("Add free AI Horde key");
     await fill("secret", "test-horde");
@@ -105,7 +117,7 @@ const { chromium } = require("playwright"),
     await btn("Generate");
     await p.getByLabel("Add picture or video").setInputFiles(picture);
     assert.equal(await p.locator("option[value=ai]").count(), 0);
-    assert.equal(calls.length, 1);
+    assert.equal(calls.length, 2);
     console.log("Guest queue recovery and upload isolation passed");
   } finally {
     await b.close();
