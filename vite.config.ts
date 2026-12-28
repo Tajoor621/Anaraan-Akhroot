@@ -5,7 +5,7 @@ import tailwindcss from "@tailwindcss/vite";
 
 const base =
   process.env.APP_BASE ||
-  (process.env.GITHUB_PAGES === "true" ? "/spicyforge/" : "/");
+  (process.env.GITHUB_PAGES === "true" ? `/${process.env.GITHUB_REPOSITORY?.split("/").pop() ?? "spicyforge"}/` : "/");
 
 export default defineConfig({
   base,

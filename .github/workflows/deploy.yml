@@ -31,6 +31,7 @@ jobs:
       - run: GITHUB_PAGES=true npm run build
         env:
           VITE_CONTACT_EMAIL: ${{ vars.CONTACT_EMAIL }}
+          VITE_REPOSITORY: ${{ github.repository }}
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
       - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3

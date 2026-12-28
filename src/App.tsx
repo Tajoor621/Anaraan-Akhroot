@@ -1,6 +1,6 @@
 import Enhance from "./Enhance";
 import Storage from "./Storage";
-import { CHAT_ENABLED, CONTACT_EMAIL } from "./config";
+import { CHAT_ENABLED, CONTACT_EMAIL, REPOSITORY } from "./config";
 import { catalog, styles } from "./lib/catalog";
 import { freeProvider } from "./lib/policy";
 import { backup, saveSettings } from "./lib/db";
@@ -28,7 +28,7 @@ function Contact() {
       Reports & takedowns · {CONTACT_EMAIL}
     </a>
   ) : (
-    <a href="https://github.com/Tajoor621/spicyforge/issues" rel="noreferrer">
+    <a href={`https://github.com/${REPOSITORY}/issues`} rel="noreferrer">
       Report an issue · Do not post private media
     </a>
   );
