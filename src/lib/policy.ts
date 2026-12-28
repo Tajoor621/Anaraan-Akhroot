@@ -1,5 +1,13 @@
 export const freeProvider = (id: string) =>
-  ["horde", "horde-guest", "pollinations-free"].includes(id);
+  [
+    "comfy",
+    "studio-auto",
+    "studio-cloudflare",
+    "studio-horde",
+    "horde",
+    "horde-guest",
+    "pollinations-free",
+  ].includes(id);
 export const maySend = (
   id: string,
   zero: boolean,

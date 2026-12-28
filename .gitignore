@@ -6,3 +6,8 @@ dist
 .env.*
 !.env.example
 public/runtime/
+config.json
+userkey.txt
+.dev.vars*
+.wrangler/
+dist-managed/
