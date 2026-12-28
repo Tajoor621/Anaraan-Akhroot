@@ -1,20 +1,16 @@
 import { useState } from "react";
-import { deriveKey, decrypt, encrypt } from "./lib/crypto";
-import { getDB } from "./lib/db";
+import {ageOn} from "./lib/age";import { deriveKey } from "./lib/crypto";
+import {erase,verified,unlock} from "./lib/db";
 import { useSettings } from "./stores/settings";
 
 export async function wipe() {
   if (
     !confirm(
-      "Permanently delete all SpicyForge data, keys, media and audit history on this device?",
+      "Permanently delete all Anaaar Akhroot data, keys, media and audit history on this device?",
     )
   )
     return;
-  const db = await getDB();
-  const tx = db.transaction(Array.from(db.objectStoreNames), "readwrite");
-  for (const name of db.objectStoreNames) tx.objectStore(name).clear();
-  await tx.done;
-  await caches.delete("spicyforge-inbox");
+  await erase();
   location.reload();
 }
 
@@ -22,7 +18,9 @@ export default function AgeGate() {
   const s = useSettings(),
     [busy, setBusy] = useState(false),
     [error, setError] = useState("");
-  const setup = !s.verifier;
+  const [blocked,block]=useState(false),[strength,meter]=useState(0)
+ if(blocked)return <section className="gate"><h1>Adults only</h1><p>You must be at least 18 to enter. No birth date was saved.</p></section>
+ const setup = !s.verifier;
   return (
     <section className="gate">
       <img
@@ -31,7 +29,7 @@ export default function AgeGate() {
         alt=""
       />
       <h1>
-        <span className="gold">Spicy</span>Forge
+        <span className="gold">Anaaar</span> Akhroot
       </h1>
       <p>Private studio · Image & motion</p>
       <form
@@ -39,32 +37,20 @@ export default function AgeGate() {
           e.preventDefault();
           const data = new FormData(e.currentTarget),
             pass = String(data.get("pass"));
-          if (setup && (pass.trim().length < 10 || pass !== data.get("repeat")))
+          if(!verified(s)){
+ const age=ageOn(String(data.get("dob")))
+ if(age===null)return setError("Enter a valid birth date from 1900 through today.")
+ if(age<18)return block(true)
+ }
+ if (setup && (pass.trim().length < 12 || pass !== data.get("repeat")))
             return setError(
-              "Use at least 10 characters and match both entries.",
+              "Use at least 12 characters and match both entries.",
             );
           setBusy(true);
           try {
             const salt = s.salt ?? crypto.randomUUID();
             const key = await deriveKey(pass, salt);
-            if (s.verifier) {
-              if ((await decrypt(s.verifier, key)) !== "SpicyForge")
-                throw Error();
-            } else {
-              const verifier = await encrypt("SpicyForge", key);
-              const tx = (await getDB()).transaction("settings", "readwrite");
-              if ((await tx.store.get("app"))?.verifier) throw Error();
-              await tx.store.put({
-                id: "app",
-                salt,
-                verifier,
-                adultAttested: true,
-                spicyMode: true,
-                theme: "dark",
-              });
-              await tx.done;
-              await s.load();
-            }
+            await unlock(key,salt,!verified(s));await s.load();
             s.setSessionKey(key);
           } catch {
             setError(
@@ -78,30 +64,30 @@ export default function AgeGate() {
         }}
       >
         <h2>{setup ? "Create your vault" : "Unlock your vault"}</h2>
-        {setup && (
+        {!verified(s) && (
           <>
             <p>
               Adults only. Spicy mode starts on. Your passphrase encrypts
-              provider keys. It cannot be recovered.
+              your local records. It cannot be recovered.
             </p>
             <label>
-              <input required type="checkbox" /> I’m 18 or older
+              Date of birth<input required type="date" name="dob" min="1900-01-01" autoComplete="off"/>Self-declared age only. This does not verify identity. Only the adult result is saved.
             </label>
           </>
         )}
         <label>
           Passphrase
           <input
-            name="pass"
+            name="pass" onChange={e=>{const p=e.target.value;meter(Math.min(4,Math.floor(p.length/6)+Number(/[^a-zA-Z0-9]/.test(p))+Number(/\d/.test(p))))}}
             required
             type="password"
             autoComplete={setup ? "new-password" : "current-password"}
-            placeholder="At least 10 characters"
+            placeholder={setup?"At least 12 characters":"Your existing passphrase"}
           />
         </label>
         {setup && (
           <label>
-            Confirm passphrase
+            Strength <meter max={4} value={strength}/> Confirm passphrase
             <input
               name="repeat"
               required

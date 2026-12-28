@@ -25,8 +25,7 @@ export async function preflight(
     .toLowerCase();
   for (const re of HARD_BLOCK_PATTERNS) {
     if (re.test(lower) || re.test(prompt)) {
-      const reason = `Blocked by local safety policy: ${re.source.slice(0, 40)}…`;
-      await logAudit(reason, prompt);
+      await logAudit("blocked");
       return {
         ok: false,
         reason:

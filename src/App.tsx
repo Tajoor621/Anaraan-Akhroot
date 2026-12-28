@@ -1,11 +1,11 @@
 import { getDB } from "./lib/db";
 import FileStudio from "./FileStudio";
 import { guest } from "./lib/providers/horde";
-import { useRef } from "react";
+
 import { finishConnection } from "./lib/connect";
 import { pollinationsProvider } from "./lib/providers/pollinations";
 import Remix from "./Remix";
-import { useEffect, useState } from "react";
+import { useEffect, useState,useRef } from "react";
 import AgeGate, { wipe } from "./AgeGate";
 import ProviderSetup from "./ProviderSetup";
 import { useSettings } from "./stores/settings";
@@ -29,7 +29,7 @@ export default function App() {
           "Local storage unavailable. Enable browser storage and reload."
         ) : !s.loaded ? (
           "Opening…"
-        ) : !s.adultAttested || !s.sessionKey ? (
+        ) : !s.adultVerified || !s.sessionKey ? (
           <AgeGate />
         ) : (
           <Studio />
@@ -97,7 +97,7 @@ function Studio() {
       say("Share a JPEG, PNG or WebP image.");
     if (location.search.includes("shared") && "caches" in window)
       void (async () => {
-        const inbox = await caches.open("spicyforge-inbox");
+        const inbox = await caches.open("anaaar-akhroot-inbox");
         const res = await inbox.match("./incoming");
         if (res) {
           draft("", true, await res.blob());
@@ -123,7 +123,7 @@ function Studio() {
     <>
       <header>
         <h2>
-          <span className="gold">Spicy</span>Forge
+          <span className="gold">Anaaar</span> Akhroot
         </h2>
         <small>SPICY {s.spicyMode ? "ON" : "OFF"}</small>
       </header>

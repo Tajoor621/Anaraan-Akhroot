@@ -80,7 +80,7 @@ export default function Gallery({
               visible.map(async (a) => ({ ...a, blob: await dataURL(a.blob) })),
             );
             const link = document.createElement("a");
-            link.download = "SpicyForge.json";
+            link.download = "Anaaar Akhroot.json";
             link.href = URL.createObjectURL(
               new Blob([JSON.stringify(list)], { type: "application/json" }),
             );
@@ -101,9 +101,7 @@ export default function Gallery({
               )
             )
               return;
-            const tx = (await getDB()).transaction("assets", "readwrite");
-            selected.forEach((id) => tx.store.delete(id));
-            await tx.done;
+            const db=await getDB();await Promise.all(selected.map(id=>db.delete("assets",id)));
             pick([]);
             await refresh();
           }}
@@ -124,7 +122,7 @@ export default function Gallery({
                 const type = a.mime.split(";")[0];
                 const file = new File(
                   [a.blob],
-                  "SpicyForge-" + a.ts + "." + type.split("/")[1],
+                  "Anaaar Akhroot-" + a.ts + "." + type.split("/")[1],
                   { type },
                 );
                 try {
@@ -138,7 +136,7 @@ export default function Gallery({
                 } catch (err) {
                   if ((err as Error).name !== "AbortError")
                     alert(
-                      "Download this file and share it from Files or Photos. For native sharing, try opening SpicyForge in Safari or Chrome.",
+                      "Download this file and share it from Files or Photos. For native sharing, try opening Anaaar Akhroot in Safari or Chrome.",
                     );
                 }
               }}
@@ -150,7 +148,7 @@ export default function Gallery({
                 const link = document.createElement("a");
                 link.href = URL.createObjectURL(a.blob);
                 link.download =
-                  "SpicyForge-" +
+                  "Anaaar Akhroot-" +
                   a.ts +
                   "." +
                   a.mime.split("/")[1].split(";")[0];

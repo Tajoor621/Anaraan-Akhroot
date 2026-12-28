@@ -9,7 +9,7 @@ self.addEventListener("fetch", (event) => {
         photo instanceof File &&
         /^image\/(png|jpeg|webp)$/.test(photo.type)
       ) {
-        const cache = await caches.open("spicyforge-inbox");
+        const cache = await caches.open("anaaar-akhroot-inbox");
         await cache.put(base + "incoming", new Response(photo));
         return Response.redirect(base + "?shared", 303);
       }

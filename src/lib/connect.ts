@@ -3,7 +3,7 @@ import { getDB } from "./db";
 import { pollinationsKeyProvider as provider } from "./providers/pollinations";
 
 const redirect = new URL(import.meta.env.BASE_URL, location.origin).href;
-const pending = "spicyforge.oauth";
+const pending = "anaaar-akhroot.oauth";
 const base64 = (bytes: Uint8Array) =>
   btoa(String.fromCharCode(...bytes))
     .replaceAll("+", "-")

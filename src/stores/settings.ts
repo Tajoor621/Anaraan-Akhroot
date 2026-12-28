@@ -5,15 +5,13 @@ interface SettingsState extends Settings {
   loaded: boolean;
   sessionKey: CryptoKey | null;
   load: () => Promise<void>;
-  attestAdult: () => Promise<void>;
   setSpicyMode: (on: boolean) => Promise<void>;
   setSessionKey: (key: CryptoKey | null) => void;
-  setProxyUrl: (url: string) => Promise<void>;
 }
 
 export const useSettings = create<SettingsState>((set) => ({
   id: "app",
-  adultAttested: false,
+  zeroCost:true,
   spicyMode: true,
   theme: "dark",
   loaded: false,
@@ -22,17 +20,9 @@ export const useSettings = create<SettingsState>((set) => ({
     const s = await getSettings();
     set({ ...s, loaded: true });
   },
-  attestAdult: async () => {
-    const next = await saveSettings({ adultAttested: true, spicyMode: true });
-    set({ ...next });
-  },
   setSpicyMode: async (on: boolean) => {
     const next = await saveSettings({ spicyMode: on });
     set({ ...next });
   },
   setSessionKey: (key) => set({ sessionKey: key }),
-  setProxyUrl: async (url: string) => {
-    const next = await saveSettings({ proxyUrl: url || undefined });
-    set({ ...next });
-  },
 }));

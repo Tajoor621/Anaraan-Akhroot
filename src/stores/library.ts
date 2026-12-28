@@ -20,11 +20,11 @@ export const useLibrary = create<{
   async refresh() {
     const db = await getDB();
     const [assets, sessions, providers, jobs] = await Promise.all([
-      db.getAllFromIndex("assets", "by-ts"),
+      db.getAll("assets"),
       db.getAll("sessions"),
       db.getAll("providers"),
       db.getAll("jobs"),
     ]);
-    set({ assets: assets.reverse(), sessions, providers, jobs });
+    set({ assets: assets.sort((a,b)=>b.ts-a.ts), sessions, providers, jobs });
   },
 }));

@@ -96,7 +96,7 @@ export default function FileStudio({
           const check = await preflight(prompt);
           if (!check.ok) throw Error(check.reason);
           if (!consent) {
-            await logAudit("Missing file consent", prompt);
+            await logAudit("Missing file consent");
             throw Error("Confirm consent before generating.");
           }
           if (target === "ai") {

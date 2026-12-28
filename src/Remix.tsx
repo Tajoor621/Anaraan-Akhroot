@@ -37,7 +37,7 @@ export default function Remix({
           const check = await preflight(caption, photo);
           if (!check.ok) throw Error(check.reason);
           if (!accepted) {
-            await logAudit("Missing upload consent", caption);
+            await logAudit("Missing upload consent");
             throw Error("Confirm consent to continue.");
           }
           if (

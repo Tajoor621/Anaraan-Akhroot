@@ -1,10 +1,10 @@
-const SALT = new TextEncoder().encode("spicyforge-v1-salt-2026");
 const ITERATIONS = 310000;
 
 export async function deriveKey(
   passphrase: string,
-  salt?: string,
+  salt: string,
 ): Promise<CryptoKey> {
+  if (!salt) throw Error("A vault salt is required");
   const baseKey = await crypto.subtle.importKey(
     "raw",
     new TextEncoder().encode(passphrase),
@@ -15,7 +15,7 @@ export async function deriveKey(
   return crypto.subtle.deriveKey(
     {
       name: "PBKDF2",
-      salt: salt ? new TextEncoder().encode(salt) : SALT,
+      salt: new TextEncoder().encode(salt),
       iterations: ITERATIONS,
       hash: "SHA-256",
     },

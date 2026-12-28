@@ -14,10 +14,10 @@ export default defineConfig({
       registerType: "autoUpdate",
       includeAssets: ["icons/*.png", "offline.html"],
       manifest: {
-        name: "SpicyForge",
-        short_name: "SpicyForge",
+        name: "Anaaar Akhroot",
+        short_name: "Anaaar Akhroot",
         description:
-          "Local-first Spicy AI companion, image & video generation for mobile",
+          "Private adult studio, image & video generation for mobile",
         theme_color: "#C6A15B",
         background_color: "#0A0A0B",
         display: "standalone",

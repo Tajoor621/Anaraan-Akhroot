@@ -1,7 +1,7 @@
 import type { GenerationProvider, JobStatus } from "./types";
 import { dataURL } from "./remote";
 const base = "https://aihorde.net/api/v2/generate/";
-const agent = "SpicyForge:1.0:github.com/Tajoor621/spicyforge";
+const agent = "Anaaar Akhroot:1.0:github.com/Tajoor621/spicyforge";
 
 async function request(path: string, body?: object, key?: string) {
   const response = await fetch(base + path, {

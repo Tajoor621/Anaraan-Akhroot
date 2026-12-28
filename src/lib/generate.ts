@@ -32,7 +32,7 @@ export async function generate(
   const check = await preflight(prompt);
   if (!check.ok) throw Error(check.reason);
   if (!consent) {
-    await logAudit("Missing consent", prompt);
+    await logAudit("Missing consent");
     throw Error("Confirm adulthood and consent before generating.");
   }
   const adapter = getProvider(provider.id)!;
@@ -136,12 +136,7 @@ export async function generate(
           model: resume?.pending?.model ?? capability,
         };
         if (queued && blob.type.startsWith("image/")) {
-          const tx = db.transaction(["jobs", "assets"], "readwrite");
-          if (!(await tx.objectStore("jobs").get(jobId)))
-            throw Error("Job already collected or removed.");
-          await tx.objectStore("assets").add(asset);
-          await tx.objectStore("jobs").delete(jobId);
-          await tx.done;
+          await db.collect(jobId,asset);
         } else await db.add("assets", asset);
         await useLibrary.getState().refresh();
       };
