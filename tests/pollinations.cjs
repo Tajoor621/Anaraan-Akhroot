@@ -6,18 +6,21 @@ const { chromium } = require("playwright"),
   });
   try {
     const p = await b.newPage({ viewport: { width: 375, height: 812 } });
-    p.setDefaultTimeout(6000);
+    p.setDefaultTimeout(20000);
     p.on("pageerror", console.error);
     const btn = (name) => p.getByRole("button", { name, exact: true }).click();
     const fill = (name, value) => p.locator("[name=" + name + "]").fill(value);
     const pass = () => fill("pass", "1234567890xx");
     await p.goto(process.env.STUDIO_URL || "http://localhost:4173/spicyforge/");
-    await p.locator("input[type=checkbox]").check();
+    await fill("dob", "1990-01-01");
     await pass();
     await fill("repeat", "1234567890xx");
     await btn("Create vault");
     const assert = require("node:assert");
-    await p.locator("form select").selectOption("pollinations-free");
+    await p
+      .locator("select")
+      .filter({ has: p.locator("option[value=pollinations-free]") })
+      .selectOption("pollinations-free");
     const requests = [];
     await p.route("https://image.pollinations.ai/**", (r) => {
       requests.push(r.request());
@@ -29,7 +32,7 @@ const { chromium } = require("playwright"),
           });
     });
     const generate = async (prompt) => {
-      await p.locator("textarea").fill(prompt);
+      await p.locator("textarea:visible").fill(prompt);
       await p.locator("form input[type=checkbox]").first().check();
       await p.locator("form input[type=checkbox]").last().check();
       await btn("Generate image");

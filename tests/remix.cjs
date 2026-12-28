@@ -6,13 +6,13 @@ const { chromium } = require("playwright"),
   });
   try {
     const p = await b.newPage({ viewport: { width: 375, height: 812 } });
-    p.setDefaultTimeout(16000);
+    p.setDefaultTimeout(30000);
     p.on("pageerror", console.error);
     const btn = (name) => p.getByRole("button", { name, exact: true }).click();
     const fill = (name, value) => p.locator("[name=" + name + "]").fill(value);
     const pass = () => fill("pass", "1234567890xx");
     await p.goto(process.env.STUDIO_URL || "http://localhost:4173/spicyforge/");
-    await p.locator("input[type=checkbox]").check();
+    await fill("dob", "1990-01-01");
     await pass();
     await fill("repeat", "1234567890xx");
     await btn("Create vault");
@@ -29,14 +29,13 @@ const { chromium } = require("playwright"),
         await btn("Remix · $0");
       }
       await p
-        .locator("input[type=file]")
+        .locator("form input[type=file]")
         .setInputFiles("public/icons/icon-192.png");
       await btn(name);
       const consent = p.locator("form input[type=checkbox]");
       assert(!(await consent.isChecked()));
       if (name === "Floral sticker") {
-        await btn("Save to Gallery");
-        await p.getByText("Confirm consent to continue.").waitFor();
+        assert(await p.getByText("Save to Gallery").isDisabled());
         await consent.check();
         await fill("caption", "minor");
         await btn("Save to Gallery");

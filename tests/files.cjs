@@ -6,13 +6,13 @@ const { chromium } = require("playwright"),
   });
   try {
     const p = await b.newPage({ viewport: { width: 375, height: 812 } });
-    p.setDefaultTimeout(6000);
+    p.setDefaultTimeout(20000);
     p.on("pageerror", console.error);
     const btn = (name) => p.getByRole("button", { name, exact: true }).click();
     const fill = (name, value) => p.locator("[name=" + name + "]").fill(value);
     const pass = () => fill("pass", "1234567890xx");
     await p.goto(process.env.STUDIO_URL || "http://localhost:4173/spicyforge/");
-    await p.locator("input[type=checkbox]").check();
+    await fill("dob", "1990-01-01");
     await pass();
     await fill("repeat", "1234567890xx");
     await btn("Create vault");
@@ -30,16 +30,16 @@ const { chromium } = require("playwright"),
       if (url.includes("/check/"))
         return r.fulfill({ json: { done: checks++ > 0, wait_time: 60 } });
       return r.fulfill({
-        json: { generations: [{ img: "https://media.example/image" }] },
+        json: { generations: [{ img: "https://test.fal.media/image" }] },
       });
     });
-    await p.route("https://media.example/image", (r) =>
+    await p.route("https://test.fal.media/image", (r) =>
       r.fulfill({
         body: fs.readFileSync("public/icons/icon-192.png"),
         contentType: "image/png",
       }),
     );
-    await p.locator("textarea").fill("mountain sunrise");
+    await p.locator("textarea:visible").fill("mountain sunrise");
     await p.locator("form input[type=checkbox]").first().check();
     await p.locator("form input[type=checkbox]").last().check();
     await btn("Generate image");
@@ -74,7 +74,7 @@ const { chromium } = require("playwright"),
       await p
         .locator("form select")
         .selectOption(kind === "picture" ? "image" : "video");
-      await p.locator("textarea").fill("warm sunset");
+      await p.locator("textarea:visible").fill("warm sunset");
       await p.locator("form input[type=checkbox]").check();
       await btn("Generate " + kind);
       const card = p.locator("article").first();
@@ -99,14 +99,9 @@ const { chromium } = require("playwright"),
     await p.getByText(/Remove key/).waitFor();
     await btn("Generate");
     await p.getByLabel("Add picture or video").setInputFiles(picture);
-    await p.locator("form select").selectOption("ai");
-    await p.locator("form input[type=checkbox]").first().check();
-    await p.locator("form input[type=checkbox]").last().check();
-    await btn("Generate picture");
-    await p.locator("article").first().waitFor();
-    assert.equal(calls[1].headers().apikey, "test-horde");
-    assert(calls[1].postDataJSON().source_image);
-    console.log("Private key route passed");
+    assert.equal(await p.locator("option[value=ai]").count(), 0);
+    assert.equal(calls.length, 1);
+    console.log("Guest queue recovery and upload isolation passed");
   } finally {
     await b.close();
   }

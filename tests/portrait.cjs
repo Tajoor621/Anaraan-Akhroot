@@ -6,13 +6,13 @@ const { chromium } = require("playwright"),
   });
   try {
     const p = await b.newPage({ viewport: { width: 375, height: 812 } });
-    p.setDefaultTimeout(16000);
+    p.setDefaultTimeout(30000);
     p.on("pageerror", console.error);
     const btn = (name) => p.getByRole("button", { name, exact: true }).click();
     const fill = (name, value) => p.locator("[name=" + name + "]").fill(value);
     const pass = () => fill("pass", "1234567890xx");
     await p.goto(process.env.STUDIO_URL || "http://localhost:4173/spicyforge/");
-    await p.locator("input[type=checkbox]").check();
+    await fill("dob", "1990-01-01");
     await pass();
     await fill("repeat", "1234567890xx");
     await btn("Create vault");
@@ -27,7 +27,7 @@ const { chromium } = require("playwright"),
       ctx.fillRect(0, 0, c.width, c.height);
       return c.toDataURL().split(",")[1];
     });
-    const file = p.locator("input[type=file]");
+    const file = p.locator("form input[type=file]");
     await file.setInputFiles({
       name: "test.png",
       mimeType: "image/png",

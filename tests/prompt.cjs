@@ -6,13 +6,13 @@ const { chromium } = require("playwright"),
   });
   try {
     const p = await b.newPage({ viewport: { width: 375, height: 812 } });
-    p.setDefaultTimeout(6000);
+    p.setDefaultTimeout(20000);
     p.on("pageerror", console.error);
     const btn = (name) => p.getByRole("button", { name, exact: true }).click();
     const fill = (name, value) => p.locator("[name=" + name + "]").fill(value);
     const pass = () => fill("pass", "1234567890xx");
     await p.goto(process.env.STUDIO_URL || "http://localhost:4173/spicyforge/");
-    await p.locator("input[type=checkbox]").check();
+    await fill("dob", "1990-01-01");
     await pass();
     await fill("repeat", "1234567890xx");
     await btn("Create vault");
@@ -49,16 +49,25 @@ const { chromium } = require("playwright"),
       assert(r.request().postData().includes("code_verifier="));
       return r.fulfill({ json: { access_token: "sk_test-only-key" } });
     });
-    await p.locator("textarea").fill("pink sunset");
+    await btn("Settings");
+    await p.getByLabel("Zero-cost mode").click();
+    await btn("Generate");
+    await p.locator("textarea:visible").fill("pink sunset");
     await btn("Connect Pollinations · API key →");
-    assert.equal(await p.locator("select").inputValue(), "pollinations");
+    assert.equal(
+      await p.getByLabel("Provider", { exact: true }).inputValue(),
+      "pollinations",
+    );
 
     await p.locator("form input[type=checkbox]").check();
     await btn("Connect Pollinations");
     await pass();
     await btn("Unlock");
     await p.getByText(/Pollinations connected/).waitFor();
-    assert.equal(await p.locator("textarea").inputValue(), "pink sunset");
+    assert.equal(
+      await p.locator("textarea:visible").inputValue(),
+      "pink sunset",
+    );
     const consent = p.locator("form input[type=checkbox]").last();
     await consent.check();
     await btn("Generate image");

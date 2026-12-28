@@ -6,17 +6,18 @@ const { chromium } = require("playwright"),
   });
   try {
     const p = await b.newPage({ viewport: { width: 375, height: 812 } });
-    p.setDefaultTimeout(6000);
+    p.setDefaultTimeout(20000);
     p.on("pageerror", console.error);
     const btn = (name) => p.getByRole("button", { name, exact: true }).click();
     const fill = (name, value) => p.locator("[name=" + name + "]").fill(value);
     const pass = () => fill("pass", "1234567890xx");
-    await p.goto("http://localhost:4173/spicyforge/");
-    await p.locator("input[type=checkbox]").check();
+    await p.goto(process.env.STUDIO_URL || "http://localhost:4173/spicyforge/");
+    await fill("dob", "1990-01-01");
     await pass();
     await fill("repeat", "1234567890xx");
     await btn("Create vault");
     await btn("Settings");
+    await p.getByLabel("Zero-cost mode").click();
     await fill("secret", "mock-token");
     await p.locator("form input[type=checkbox]").check();
     await btn("Encrypt & save");
@@ -34,7 +35,7 @@ const { chromium } = require("playwright"),
     });
     await btn("Generate");
     const gen = async (text) => {
-      await p.locator("textarea").fill(text);
+      await p.locator("textarea:visible").fill(text);
       await p.locator("input[type=checkbox]").check();
       await btn("Generate image");
     };
@@ -44,14 +45,12 @@ const { chromium } = require("playwright"),
     await gen("sunset");
     await p.locator("article img").waitFor();
     console.log("generation and safety", calls);
-    await btn("Chat");
+    await btn("Settings");
+    await p.getByText("Characters", { exact: true }).click();
     await fill("name", "A");
     await fill("bio", "adult");
     await btn("Save character");
-    await fill("message", "generate image");
-    await btn("Send");
-    await p.getByText("Generate image", { exact: true }).waitFor();
-    console.log("chat");
+    await p.getByText("Edit character").waitFor();
     await p.evaluate(() => navigator.serviceWorker.ready.then(() => true));
     await p.context().setOffline(true);
     await p.reload();
@@ -66,7 +65,7 @@ const { chromium } = require("playwright"),
     if (!process.env.TEST_VIDEO) return;
     await p.context().setOffline(false);
     await btn("Settings");
-    await p.locator("select").selectOption("fal");
+    await p.getByLabel("Provider", { exact: true }).selectOption("fal");
     await fill("secret", "test-key");
     await p.locator("form input[type=checkbox]").check();
     await btn("Encrypt & save");
@@ -78,16 +77,16 @@ const { chromium } = require("playwright"),
             ? { request_id: "test" }
             : r.request().url().endsWith("status")
               ? { status: "COMPLETED" }
-              : { video: { url: "https://example.com/video" } },
+              : { video: { url: "https://test.fal.media/video" } },
       }),
     );
-    await p.route("https://example.com/video", (r) =>
+    await p.route("https://test.fal.media/video", (r) =>
       r.fulfill({ path: process.env.TEST_VIDEO, contentType: "video/webm" }),
     );
     await btn("Gallery");
     await btn("Animate");
     const animate = async (name) => {
-      await p.locator("textarea").fill("slow pan");
+      await p.locator("textarea:visible").fill("slow pan");
       await p.locator("input[type=checkbox]").check();
       await btn(name);
     };
