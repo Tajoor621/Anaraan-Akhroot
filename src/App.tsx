@@ -1,3 +1,9 @@
+import Enhance from "./Enhance";
+import Storage from "./Storage";
+import { CHAT_ENABLED, CONTACT_EMAIL } from "./config";
+import { catalog, styles } from "./lib/catalog";
+import { freeProvider } from "./lib/policy";
+import { backup, saveSettings } from "./lib/db";
 import { getDB } from "./lib/db";
 import FileStudio from "./FileStudio";
 import { guest } from "./lib/providers/horde";
@@ -5,7 +11,7 @@ import { guest } from "./lib/providers/horde";
 import { finishConnection } from "./lib/connect";
 import { pollinationsProvider } from "./lib/providers/pollinations";
 import Remix from "./Remix";
-import { useEffect, useState,useRef } from "react";
+import { useEffect, useState, useRef } from "react";
 import AgeGate, { wipe } from "./AgeGate";
 import ProviderSetup from "./ProviderSetup";
 import { useSettings } from "./stores/settings";
@@ -16,6 +22,17 @@ import Gallery, { Media } from "./Gallery";
 import { generate } from "./lib/generate";
 import { getProvider } from "./lib/providers/registry";
 
+function Contact() {
+  return CONTACT_EMAIL ? (
+    <a href={"mailto:" + CONTACT_EMAIL}>
+      Reports & takedowns · {CONTACT_EMAIL}
+    </a>
+  ) : (
+    <a href="https://github.com/Tajoor621/spicyforge/issues" rel="noreferrer">
+      Report an issue · Do not post private media
+    </a>
+  );
+}
 export default function App() {
   const s = useSettings();
   const [failed, set] = useState(false);
@@ -35,9 +52,7 @@ export default function App() {
           <Studio />
         )}
         <footer>
-          Report or request takedown ·{" "}
-          <a href="mailto:reports@example.invalid">reports@example.invalid</a>{" "}
-          (placeholder)
+          <Contact />
         </footer>
       </main>
     </>
@@ -47,6 +62,18 @@ export default function App() {
 function Studio() {
   const s = useSettings(),
     { providers, jobs, refresh } = useLibrary();
+  const [input, enhance] = useState<Blob>();
+  const [charId, character] = useState(""),
+    [negative, exclude] = useState(""),
+    [seed, fix] = useState(""),
+    [style, apply] = useState(""),
+    [model, pickModel] = useState(""),
+    [resolution, resize] = useState(0),
+    [batch, count] = useState(1);
+  const chars = useCharacters();
+  const selected = chars.list.find((c) => c.id === charId);
+  const assets = useLibrary((s) => s.assets);
+  const allowed = (id: string) => !s.zeroCost || freeProvider(id);
   const [output, outputMode] = useState<"image" | "clip" | "ai-video">("image");
   const [setup, setupMode] = useState("venice");
   function addPollinations() {
@@ -100,16 +127,19 @@ function Studio() {
         const inbox = await caches.open("anaaar-akhroot-inbox");
         const res = await inbox.match("./incoming");
         if (res) {
-          draft("", true, await res.blob());
+          enhance(await res.blob());
+          open("Enhance");
           await inbox.delete("./incoming");
         }
         history.replaceState(null, "", location.pathname);
       })();
-  }, [refresh]);
-  const saved = providers.filter((p) =>
-    getProvider(p.id)?.capabilities.includes(
-      video ? "i2v" : output === "ai-video" ? "t2v" : "t2i",
-    ),
+  }, [refresh, s.sessionKey]);
+  const saved = providers.filter(
+    (p) =>
+      allowed(p.id) &&
+      getProvider(p.id)?.capabilities.includes(
+        video ? "i2v" : output === "ai-video" ? "t2v" : "t2i",
+      ),
   );
   const options =
     video || output === "ai-video"
@@ -119,6 +149,16 @@ function Studio() {
     options.find((p) => p.id === id) ??
     options.find((p) => p.id === "pollinations") ??
     options[0];
+  const models = catalog(
+    provider?.id ?? "",
+    video || output === "ai-video",
+    s.spicyMode,
+  );
+  const spec = models.find((m) => m.model === model) ?? models[0];
+  const size = spec.sizes.includes(resolution) ? resolution : spec.sizes[0];
+  const reference = assets.find(
+    (a) => a.synthetic && a.id === selected?.avatarBlobId,
+  );
   return (
     <>
       <header>
@@ -132,13 +172,12 @@ function Studio() {
       {tab === "Generate" && (
         <section>
           {jobs
-            .filter(
-              (j) =>
-                j.pending && ["horde", "horde-guest"].includes(j.providerId),
-            )
+            .filter((j) => j.pending && allowed(j.providerId))
             .map((j) => (
               <article key={j.id}>
-                <strong>AI Horde · {j.pending!.prompt.slice(0, 60)}</strong>
+                <strong>
+                  {j.state} · {j.providerId} · {j.pending!.prompt.slice(0, 60)}
+                </strong>
                 <p>{j.error ?? "Request sent."} Queue saved on this device.</p>
                 <button
                   disabled={busy}
@@ -148,22 +187,27 @@ function Studio() {
                         ? guest
                         : providers.find((p) => p.id === j.providerId);
                     if (!account)
-                      return say("Reconnect your AI Horde key in Settings.");
+                      return say("Reconnect the provider key in Settings.");
                     work(true);
-                    say("Checking AI Horde…");
+                    say("Checking queue…");
                     try {
                       const data = j.pending!;
-                      await generate(
+                      const resumed = await generate(
                         account,
                         s.sessionKey!,
                         data.prompt,
                         data.spicy,
                         true,
-                        undefined,
+                        assets.find((a) => a.id === data.sourceId)?.blob,
                         data.clip ? "clip" : "image",
                         say,
                         j,
                       );
+                      if (resumed === "queued") {
+                        say("Still queued");
+                        return;
+                      }
+
                       say("Saved to Gallery");
                       open("Gallery");
                     } catch (err) {
@@ -288,16 +332,57 @@ function Studio() {
                     work(true);
                     say("Generating… Keep this window open.");
                     try {
-                      await generate(
-                        provider,
-                        s.sessionKey!,
+                      const base = seed
+                        ? Number(seed)
+                        : crypto.getRandomValues(new Uint32Array(1))[0] >>> 1;
+                      const description = [
+                        selected?.systemPrompt,
                         prompt.trim(),
-                        s.spicyMode,
-                        consent,
-                        source,
-                        output,
-                        say,
-                      );
+                        style,
+                      ]
+                        .filter(Boolean)
+                        .join(", ");
+                      let pending = 0;
+                      for (let i = 0; i < batch; i++) {
+                        say("Running variant " + (i + 1) + " / " + batch);
+                        const state = await generate(
+                          provider,
+                          s.sessionKey!,
+                          description,
+                          s.spicyMode,
+                          consent,
+                          source ??
+                            (provider.id === "horde" && output === "image"
+                              ? reference?.blob
+                              : undefined),
+                          output,
+                          say,
+                          undefined,
+                          {
+                            model: spec.model,
+                            seed: (base + i) % 2147483648,
+                            size,
+                            negative: spec.negative ? negative : "",
+                            style,
+                          },
+                        );
+                        if (state === "queued") pending++;
+                      }
+                      if (selected)
+                        await chars.update(selected.id, {
+                          seed: base,
+                          history: Array.from(
+                            new Set([prompt, ...(selected.history ?? [])]),
+                          ).slice(0, 30),
+                        });
+                      if (pending) {
+                        say(
+                          "Queued in AI Horde · " +
+                            pending +
+                            " pending. Check progress in Generate.",
+                        );
+                        return;
+                      }
                       say("Saved to Gallery");
                       open("Gallery");
                     } catch (error) {
@@ -327,6 +412,7 @@ function Studio() {
                         </button>
                         <button
                           type="button"
+                          disabled={s.zeroCost}
                           aria-pressed={output === "ai-video"}
                           onClick={() => {
                             outputMode("ai-video");
@@ -354,18 +440,87 @@ function Studio() {
                     <>
                       {source && <Media blob={source} />}
                       <label>
-                        {source?.type.startsWith("video")
-                          ? "Extend from the last frame · silent"
-                          : "Source photo"}
-                        <input
-                          type="file"
-                          accept="image/jpeg,image/png,image/webp"
+                        Generated reference
+                        <select
+                          value={
+                            assets.find((a) => a.blob === source)?.id ?? ""
+                          }
                           onChange={(e) => {
-                            set(e.target.files?.[0]);
+                            set(
+                              assets.find(
+                                (a) => a.id === e.target.value && a.synthetic,
+                              )?.blob,
+                            );
                             agree(false);
                           }}
-                        />
+                        >
+                          <option value="">
+                            Choose a synthetic Gallery asset
+                          </option>
+                          {assets
+                            .filter((a) => a.synthetic)
+                            .map((a) => (
+                              <option value={a.id} key={a.id}>
+                                {a.kind} · {a.prompt.slice(0, 42)}
+                              </option>
+                            ))}
+                        </select>
                       </label>
+                      <p>
+                        Only in-app synthetic sources. Use Add File for
+                        non-sexual local edits.{" "}
+                        {s.zeroCost
+                          ? "Turn off Zero-cost mode for AI video."
+                          : ""}
+                      </p>
+                    </>
+                  )}
+                  <label>
+                    Character
+                    <select
+                      value={charId}
+                      onChange={(e) => {
+                        const c = chars.list.find(
+                          (a) => a.id === e.target.value,
+                        );
+                        character(e.target.value);
+                        fix(String(c?.seed ?? ""));
+                        apply(c?.stylePreset ?? "");
+                        agree(false);
+                      }}
+                    >
+                      <option value="">No character</option>
+                      {chars.list.map((c) => (
+                        <option value={c.id} key={c.id}>
+                          {c.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  {selected && (
+                    <>
+                      <select
+                        aria-label="Prompt history"
+                        value=""
+                        onChange={(e) => {
+                          write(e.target.value);
+                          agree(false);
+                        }}
+                      >
+                        <option value="">Prompt history</option>
+                        {selected.history?.map((h) => (
+                          <option key={h}>{h}</option>
+                        ))}
+                      </select>
+                      <p>Included description · {selected.systemPrompt}</p>
+                      {reference &&
+                        provider?.id === "horde" &&
+                        output === "image" && (
+                          <p>
+                            Includes the character’s synthetic image as a
+                            reference.
+                          </p>
+                        )}
                     </>
                   )}
                   <label>
@@ -424,7 +579,7 @@ function Studio() {
                       <p>
                         {output === "ai-video"
                           ? "Paid generation"
-                          : "Z-Image Turbo · 1024 × 1024 · Uses available credits, including paid balance if enabled."}{" "}
+                          : "Z-Image Turbo · Uses available credits, including paid balance if enabled."}{" "}
                         Prompts appear in provider URLs. Avoid sensitive
                         details. Safe filtering requested.
                       </p>
@@ -439,9 +594,9 @@ function Studio() {
                   {provider?.id.startsWith("horde") && (
                     <>
                       <p>
-                        Free volunteer queue · 512 × 512 · Standard content
-                        only. Waits may exceed an hour. Never include private
-                        details.{" "}
+                        Free volunteer queue · {size} × {size} · Standard
+                        content only. Waits may exceed an hour. Never include
+                        private details.{" "}
                         {provider.id === "horde-guest"
                           ? "Guest images can be shared for dataset use."
                           : ""}
@@ -457,6 +612,95 @@ function Studio() {
                           : ""}
                         .
                       </label>
+                    </>
+                  )}
+                  {provider && (
+                    <>
+                      <label>
+                        Model
+                        <select
+                          value={spec.model}
+                          onChange={(e) => {
+                            pickModel(e.target.value);
+                            agree(false);
+                          }}
+                        >
+                          {models.map((m) => (
+                            <option key={m.model}>{m.model}</option>
+                          ))}
+                        </select>
+                      </label>
+                      <p>
+                        {spec.safe} · {spec.cost} per request × {batch}
+                      </p>
+                      <details>
+                        <summary>Style, seed & variants</summary>
+                        <label>
+                          Style
+                          <select
+                            value={style}
+                            onChange={(e) => apply(e.target.value)}
+                          >
+                            {styles.map((x) => (
+                              <option key={x} value={x}>
+                                {x || "Original"}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                        <p>
+                          Use (sunlight:1.2) for weighting on compatible models.
+                          Other models may treat it as text.
+                        </p>
+                        {spec.negative && (
+                          <label>
+                            Negative prompt
+                            <input
+                              value={negative}
+                              onChange={(e) => exclude(e.target.value)}
+                            />
+                          </label>
+                        )}
+                        {spec.seed && (
+                          <label>
+                            Seed
+                            <input
+                              type="number"
+                              min={0}
+                              max={2147483647}
+                              value={seed}
+                              placeholder="Random"
+                              onChange={(e) => fix(e.target.value)}
+                            />
+                          </label>
+                        )}
+                        {!!spec.sizes.length && (
+                          <label>
+                            Resolution
+                            <select
+                              value={size}
+                              onChange={(e) => resize(Number(e.target.value))}
+                            >
+                              {spec.sizes.map((n) => (
+                                <option key={n} value={n}>
+                                  {n} × {n}
+                                </option>
+                              ))}
+                            </select>
+                          </label>
+                        )}
+                        <label>
+                          Variants
+                          <select
+                            value={batch}
+                            onChange={(e) => count(Number(e.target.value))}
+                          >
+                            {[1, 2, 3, 4].map((n) => (
+                              <option key={n}>{n}</option>
+                            ))}
+                          </select>
+                        </label>
+                      </details>
                     </>
                   )}
                   {provider === pollinationsProvider && (
@@ -485,14 +729,15 @@ function Studio() {
                   <label>
                     <input
                       type="checkbox"
+                      required
                       checked={consent}
                       onChange={(e) => agree(e.target.checked)}
                     />
                     {video
                       ? " This is me or a consenting adult / AI-generated. "
                       : ""}
-                    All people are clearly adults and consent to this use. My
-                    model permits this request.
+                    All subjects are fictional or synthetic consenting adults.
+                    No real person is depicted. My model permits this request.
                   </label>
                   {provider &&
                     !provider.id.startsWith("horde") &&
@@ -506,7 +751,11 @@ function Studio() {
                   <button
                     className="primary"
                     disabled={
-                      !provider || busy || !prompt.trim() || (video && !source)
+                      !consent ||
+                      !provider ||
+                      busy ||
+                      !prompt.trim() ||
+                      (video && !source)
                     }
                   >
                     {busy
@@ -527,7 +776,17 @@ function Studio() {
           )}
         </section>
       )}
-      {tab === "Chat" && (
+      {tab === "Enhance" && (
+        <Enhance
+          initial={input}
+          done={() => {
+            enhance(undefined);
+            open("Gallery");
+            say("Enhanced copy saved");
+          }}
+        />
+      )}
+      {CHAT_ENABLED && tab === "Chat" && (
         <Chat
           route={(text, motion) => {
             draft(text, motion && /animate this/i.test(text));
@@ -537,6 +796,16 @@ function Studio() {
       )}
       {tab === "Gallery" && (
         <Gallery
+          enhance={(blob) => {
+            enhance(blob);
+            open("Enhance");
+            window.scrollTo(0, 0);
+          }}
+          reuse={(a) => {
+            draft(a.prompt, false);
+            fix(String(a.seed ?? ""));
+            pickModel(a.model);
+          }}
           remix={(blob) => {
             draft("", true, blob);
             showLocal(true);
@@ -549,14 +818,50 @@ function Studio() {
           <label>
             <input
               type="checkbox"
+              disabled={busy}
+              checked={!!s.zeroCost}
+              onChange={async (e) => {
+                await saveSettings({ zeroCost: e.target.checked });
+                await s.load();
+                agree(false);
+                outputMode("image");
+              }}
+            />{" "}
+            Zero-cost mode
+          </label>
+          <p>Paid APIs and AI video require disabling Zero-cost mode.</p>
+          <details>
+            <summary>Characters</summary>
+            <Chat vaultOnly route={() => {}} />
+          </details>
+          <Storage />
+          <button
+            disabled={busy}
+            onClick={() =>
+              backup().catch(() =>
+                say("Backup failed. Check available storage."),
+              )
+            }
+          >
+            Export encrypted vault
+          </button>
+          <Contact />
+          <p>
+            {"share" in navigator && /Android/.test(navigator.userAgent)
+              ? "Installed browsers may accept shared files."
+              : "Use Enhance → Choose file if Share Target is unavailable."}
+          </p>
+          <label>
+            <input
+              type="checkbox"
               checked={s.spicyMode}
               onChange={(e) => s.setSpicyMode(e.target.checked)}
             />{" "}
             Spicy mode
           </label>
           <p>
-            AI Horde guest access is included. Choose a personal key for photo
-            edits and higher queue priority.
+            AI Horde guest access is included. Choose a personal key for
+            synthetic references and higher queue priority.
           </p>
           <button onClick={() => setupMode("horde")}>
             Add free AI Horde key
@@ -608,7 +913,13 @@ function Studio() {
         </section>
       )}
       <nav>
-        {["Generate", "Chat", "Gallery", "Settings"].map((name) => (
+        {[
+          "Generate",
+          "Enhance",
+          ...(CHAT_ENABLED ? ["Chat"] : []),
+          "Gallery",
+          "Settings",
+        ].map((name) => (
           <button
             key={name}
             aria-pressed={tab === name}

@@ -3,7 +3,9 @@ import react from "@vitejs/plugin-react";
 import { VitePWA } from "vite-plugin-pwa";
 import tailwindcss from "@tailwindcss/vite";
 
-const base = process.env.GITHUB_PAGES === "true" ? "/spicyforge/" : "/";
+const base =
+  process.env.APP_BASE ||
+  (process.env.GITHUB_PAGES === "true" ? "/spicyforge/" : "/");
 
 export default defineConfig({
   base,
@@ -44,7 +46,14 @@ export default defineConfig({
             files: [
               {
                 name: "photo",
-                accept: ["image/jpeg", "image/png", "image/webp"],
+                accept: [
+                  "image/jpeg",
+                  "image/png",
+                  "image/webp",
+                  "video/mp4",
+                  "video/webm",
+                  "video/quicktime",
+                ],
               },
             ],
           },
@@ -52,26 +61,42 @@ export default defineConfig({
         scope: base,
         icons: [
           {
+            src: "icons/maskable-192.png",
+            sizes: "192x192",
+            type: "image/png",
+            purpose: "maskable",
+          },
+          {
+            src: "icons/maskable-512.png",
+            sizes: "512x512",
+            type: "image/png",
+            purpose: "maskable",
+          },
+          {
             src: "icons/icon-192.png",
             sizes: "192x192",
             type: "image/png",
-            purpose: "any maskable",
+            purpose: "any",
           },
           {
             src: "icons/icon-512.png",
             sizes: "512x512",
             type: "image/png",
-            purpose: "any maskable",
+            purpose: "any",
           },
         ],
       },
       workbox: {
+        cacheId: "anaaar-akhroot",
+        maximumFileSizeToCacheInBytes: 25 * 1024 * 1024,
         importScripts: ["share.js"],
-        globPatterns: ["**/*.{js,css,html,ico,png,svg,woff2}"],
+        globPatterns: [
+          "**/*.{js,mjs,wasm,onnx,bin,css,html,ico,png,svg,woff2}",
+        ],
         navigateFallback: "index.html",
       },
-      devOptions: { enabled: true },
+      devOptions: { enabled: false },
     }),
   ],
-  build: { target: "es2022", sourcemap: true },
+  build: { target: "es2022", sourcemap: false },
 });

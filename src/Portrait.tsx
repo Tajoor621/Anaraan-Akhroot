@@ -6,6 +6,7 @@ export default function Portrait({
   setFocus,
   look,
   select,
+  enhance = false,
   spicy,
 }: {
   file?: Blob;
@@ -13,6 +14,7 @@ export default function Portrait({
   setFocus: (v: Focus) => void;
   look: Look;
   select: (v: Look) => void;
+  enhance?: boolean;
   spicy: boolean;
 }) {
   const [url, set] = useState(""),
@@ -132,20 +134,24 @@ export default function Portrait({
           }
         />
       </label>
-      <label>
-        Maximum long edge
-        <select name="limit">
-          <option value="1920">1920 px · Full HD</option>
-          {!video && <option value="3840">3840 px · Ultra HD</option>}
-          <option value="1280">1280 px · HD</option>
-        </select>
-      </label>
-      <p>
-        Original framing, no artificial enlargement.{" "}
-        {video
-          ? "Silent video · up to 30 seconds. Keep this tab open."
-          : "Lossless PNG output."}
-      </p>
+      {!enhance && (
+        <>
+          <label>
+            Maximum long edge
+            <select name="limit">
+              <option value="1920">1920 px · Full HD</option>
+              {!video && <option value="3840">3840 px · Ultra HD</option>}
+              <option value="1280">1280 px · HD</option>
+            </select>
+          </label>
+          <p>
+            Original framing, no artificial enlargement.{" "}
+            {video
+              ? "Silent video · up to 30 seconds. Keep this tab open."
+              : "Lossless PNG output."}
+          </p>
+        </>
+      )}
     </>
   );
 }

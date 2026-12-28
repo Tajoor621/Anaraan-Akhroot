@@ -10,7 +10,9 @@
     "lint": "oxlint",
     "typecheck": "tsc -b",
     "test": "node --experimental-strip-types --test tests/*.test.mjs",
-    "test:e2e": "node tests/run.cjs"
+    "test:e2e": "node tests/run.cjs",
+    "prebuild": "node scripts/runtime.mjs",
+    "predev": "node scripts/runtime.mjs"
   },
   "dependencies": {
     "@ffmpeg/core": "^0.13.0",
