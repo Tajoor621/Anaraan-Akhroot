@@ -11,7 +11,7 @@ const { chromium } = require("playwright"),
     const btn = (name) => p.getByRole("button", { name, exact: true }).click();
     const fill = (name, value) => p.locator("[name=" + name + "]").fill(value);
     const pass = () => fill("pass", "1234567890xx");
-    await p.goto(process.env.STUDIO_URL || "http://localhost:4173/spicyforge/");
+    await p.goto(process.env.STUDIO_URL || "http://localhost:4173/Anaraan-Akhroot/");
     await fill("dob", "1990-01-01");
     await pass();
     await fill("repeat", "1234567890xx");

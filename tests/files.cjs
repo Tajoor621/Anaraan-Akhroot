@@ -11,7 +11,9 @@ const { chromium } = require("playwright"),
     const btn = (name) => p.getByRole("button", { name, exact: true }).click();
     const fill = (name, value) => p.locator("[name=" + name + "]").fill(value);
     const pass = () => fill("pass", "1234567890xx");
-    await p.goto(process.env.STUDIO_URL || "http://localhost:4173/spicyforge/");
+    await p.goto(
+      process.env.STUDIO_URL || "http://localhost:4173/Anaraan-Akhroot/",
+    );
     await fill("dob", "1990-01-01");
     await pass();
     await fill("repeat", "1234567890xx");
@@ -49,6 +51,9 @@ const { chromium } = require("playwright"),
     await btn("Unlock");
     await btn("Check & save result");
     await p.locator("article img").first().waitFor();
+    await btn("Generate");
+    await p.getByText("Today’s free capacity", { exact: false }).click();
+    await p.getByText("horde-guest · 1 completed locally").waitFor();
     assert.equal(calls[0].headers().apikey, "0000000000");
     assert(!calls[0].postDataJSON().source_image);
     await p.evaluate(() => {

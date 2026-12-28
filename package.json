@@ -8,9 +8,11 @@
     "build": "tsc -b && vite build",
     "preview": "vite preview",
     "lint": "oxlint",
-    "typecheck": "tsc -b",
+    "typecheck": "tsc -b && tsc -p worker",
     "test": "node --experimental-strip-types --test tests/*.test.mjs",
     "test:e2e": "node tests/run.cjs",
+    "verify:quotas": "node --experimental-strip-types scripts/verify-quotas.ts",
+    "test:managed": "VITE_STUDIO=true APP_BASE=/ npm run build -- --outDir dist-managed && node tests/managed.mjs",
     "prebuild": "node scripts/runtime.mjs",
     "predev": "node scripts/runtime.mjs"
   },

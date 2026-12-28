@@ -43,6 +43,10 @@ test("Uploads never qualify for provider generation", () => {
     "pollinations",
     "horde",
     "horde-guest",
+    "studio-auto",
+    "studio-cloudflare",
+    "studio-horde",
+    "comfy",
     "fal",
     "replicate",
   ])

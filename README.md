@@ -1,6 +1,6 @@
 # Anaaar Akhroot
 
-An experimental, installable mobile studio for fictional adult characters, image and video generation, and private on-device enhancement. Built with React 19, TypeScript, Vite, Tailwind, Zustand, idb, WebCrypto and vite-plugin-pwa. No application server or operator API key.
+An experimental, installable mobile studio for fictional adult characters, image and video generation, and private on-device enhancement. Built with React 19, TypeScript, Vite, Tailwind, Zustand, idb, WebCrypto and vite-plugin-pwa. The standalone edition needs no application server or operator key. See [SETUP.md](SETUP.md) for the optional Cloudflare Pages studio, invite-only Worker, UTC usage ledger, and Local ComfyUI configuration.
 
 ## First launch
 
@@ -25,7 +25,7 @@ Declare a real date of birth and choose a passphrase of at least 12 characters. 
 | Workflow | Operator | User |
 |---|---|---|
 | Device vault, editing, enhancement, download, local recording | $0 | Device compute, storage and bandwidth |
-| AI Horde guest or personal key | $0 | Volunteer queue and kudos. Standard content only. Guest results may be shared for dataset use |
+| AI Horde guest or personal key | $0 | Volunteer queue and kudos. Standalone uses standard filtering. Managed text requests support a fictional adult queue. Guest results may be shared for dataset use |
 | Pollinations Classic | $0 | Limited standard access. Verification or capacity restrictions can prevent browser requests |
 | Authenticated Pollinations, Venice, fal.ai, Replicate and AI video | $0 | BYOK or user-authorized account credits. Disabled in Zero-cost mode, which defaults on |
 | Hosting and CI | $0 within published free limits | No subscription required by the app |
@@ -55,7 +55,7 @@ To reproduce the model, install Python numpy and onnx, download the official rea
 
 Photo processing uses padded 96-pixel tiles with overlap blending. 2× and 8× resample the 4× inference signal, not separate learned scales. The detail residual is bounded to 12 channel levels before tone adjustment. The protected center uses the resampled source. Sliders control smoothing, unsharp detail, contrast, exposure, dehaze and warmth. They cannot recover true lost detail. Maximum output 16 MP and 8192 pixels on either side. Large mobile jobs can be slow.
 
-Silent video processing caps input at 30 seconds and 180 MiB. Target 1080p or 4K fits the original aspect inside a landscape or portrait frame. 6 Mbps output, temporal blending, optional FFmpeg stabilization and blended 60 fps interpolation. Actual codec support and memory vary. WebCodecs pauses when hidden and continues on visibility return. Closing the tab loses in-memory progress.
+Silent video processing caps input at 30 seconds with a 1,800-frame output limit and 180 MiB. Target 1080p or 4K fits the original aspect inside a landscape or portrait frame. 6 Mbps output, temporal blending, optional FFmpeg stabilization and blended 60 fps interpolation. Actual codec support and memory vary. WebCodecs pauses when hidden and continues on visibility return. Closing the tab loses in-memory progress.
 
 ## Build and deployment
 
