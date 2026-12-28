@@ -1,3 +1,4 @@
+import { auditEvent, dayUTC, nextUsage, type Usage } from "./usage";
 import { openDB, deleteDB, type IDBPDatabase } from "idb";
 
 export interface Character {
@@ -104,7 +105,8 @@ type Rows = {
   sessions: Session;
   jobs: Job;
   providers: ProviderKey;
-  audit: { id: string; type: string; ts: number };
+  usage_ledger: Usage;
+  audit: { id: string; type?: string; ts: number };
 };
 type Store = keyof Rows;
 const stores: Store[] = [
@@ -113,6 +115,7 @@ const stores: Store[] = [
   "sessions",
   "jobs",
   "providers",
+  "usage_ledger",
   "audit",
 ];
 let session: CryptoKey | undefined;
@@ -185,7 +188,12 @@ async function seal(store: Store, row: Rows[Store], k = key()) {
 }
 async function read<S extends Store>(
   store: S,
-  row: {id:string;metadata:string;body?:ArrayBuffer;iv?:Uint8Array<ArrayBuffer>},
+  row: {
+    id: string;
+    metadata: string;
+    body?: ArrayBuffer;
+    iv?: Uint8Array<ArrayBuffer>;
+  },
   k = key(),
 ): Promise<Rows[S]> {
   const { store: original, value } = JSON.parse(await decrypt(row.metadata, k));
@@ -261,10 +269,11 @@ export async function unlock(k: CryptoKey, salt: string, declared: boolean) {
       (settings.migrationComplete ? label : "SpicyForge")
   )
     throw Error("Wrong passphrase");
-  const db = await openDB(name, 1, {
+  const db = await openDB(name, 2, {
     upgrade(d) {
       for (const s of [...stores, "settings"])
-        d.createObjectStore(s, { keyPath: "id" });
+        if (!d.objectStoreNames.contains(s))
+          d.createObjectStore(s, { keyPath: "id" });
     },
     blocking() {
       db.close();
@@ -315,11 +324,27 @@ async function prune() {
   for (const event of await db.getAll("audit"))
     if (event.ts < Date.now() - ttl) await db.delete("audit", event.id);
 }
-export async function logAudit(type: string) {
+export async function countUsage(provider: string) {
+  const db = await getDB();
+  const update = async () => {
+    const time = Date.now(),
+      id = provider + ":" + dayUTC(time);
+    await db.put(
+      "usage_ledger",
+      nextUsage(provider, await db.get("usage_ledger", id), time),
+    );
+    window.dispatchEvent(new Event("studio-usage"));
+  };
+  if (navigator.locks) await navigator.locks.request("anaaar-usage", update);
+  else await update();
+}
+export async function logAudit(
+  task: string,
+  provider = "local",
+  result: "allowed" | "blocked" = "blocked",
+) {
   await prune();
-  await (
-    await getDB()
-  ).add("audit", { id: crypto.randomUUID(), ts: Date.now(), type });
+  await (await getDB()).add("audit", auditEvent(provider, task, result));
 }
 export async function erase() {
   session = undefined;
@@ -422,10 +447,11 @@ export async function restore(file: File, pass: string) {
   }
   if (offset !== file.size || (await getSettings()).verifier)
     throw Error("Restore requires an empty vault");
-  const db = await openDB(name, 1, {
+  const db = await openDB(name, 2, {
     upgrade(d) {
       for (const s of [...stores, "settings"])
-        d.createObjectStore(s, { keyPath: "id" });
+        if (!d.objectStoreNames.contains(s))
+          d.createObjectStore(s, { keyPath: "id" });
     },
   });
   try {

@@ -52,6 +52,8 @@ async function fallback(
       "-an",
       "-t",
       "30",
+      "-frames:v",
+      "1800",
       "-vf",
       vf,
       "-pix_fmt",
@@ -111,7 +113,9 @@ export async function film(file: Blob, o: Film, progress: (n: number) => void) {
     output.addVideoTrack(encoder);
     await output.start();
     let start: number | undefined;
+    let frames = 0;
     for await (const frame of sink.canvases()) {
+      if (++frames > 1800) throw Error("Maximum 1,800 frames per clip");
       if (document.hidden)
         await new Promise<void>((resolve) =>
           document.addEventListener("visibilitychange", () => resolve(), {

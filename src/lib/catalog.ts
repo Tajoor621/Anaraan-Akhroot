@@ -1,3 +1,4 @@
+import { checkpoint } from "./providers/comfy";
 export const styles = [
   "",
   "Cinematic lighting",
@@ -23,9 +24,40 @@ export function catalog(id: string, video: boolean, spicy: boolean): Choice[] {
     negative = false,
     seed = true,
   ) => ({ model, sizes, cost, safe, negative, seed });
+  if (id === "comfy")
+    return [
+      choice(
+        checkpoint,
+        [512, 768, 1024],
+        "$0 · device",
+        "Local checkpoint",
+        true,
+      ),
+    ];
+  if (id === "studio-cloudflare")
+    return [
+      choice("FLUX.1 Schnell", [], "$0 · studio cap", "Standard", false, false),
+    ];
+  if (id.startsWith("studio-"))
+    return ["Juggernaut XL", "Lyriel", "stable_diffusion"].map((m) =>
+      choice(
+        m,
+        [512, 576],
+        "$0 · queue",
+        spicy
+          ? "Fictional adults only"
+          : "Horde settings · automatic may use FLUX defaults",
+      ),
+    );
   if (id.startsWith("horde"))
     return ["Juggernaut XL", "Lyriel", "stable_diffusion"].map((m) =>
-      choice(m, [512, 768], "$0 · community credits", "Standard only", true),
+      choice(
+        m,
+        id === "horde-guest" ? [512, 576] : [512, 768],
+        "$0 · community credits",
+        "Standard only",
+        true,
+      ),
     );
   if (id === "venice")
     return (
@@ -83,6 +115,7 @@ export function catalog(id: string, video: boolean, spicy: boolean): Choice[] {
   ];
 }
 export type GenerationOptions = {
+  strength?: number;
   model: string;
   seed: number;
   size?: number;

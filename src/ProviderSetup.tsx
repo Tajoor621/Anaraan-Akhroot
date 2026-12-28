@@ -74,6 +74,8 @@ export default function ProviderSetup({
           {listProviders()
             .filter(
               (p) =>
+                p.id !== "comfy" &&
+                !p.id.startsWith("studio-") &&
                 p.id !== "horde-guest" &&
                 p.id !== "local-webgpu" &&
                 p.id !== "pollinations-free",

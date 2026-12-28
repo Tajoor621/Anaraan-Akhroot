@@ -1,8 +1,11 @@
+import { managed } from "./studio";
 import { freeProvider, maySend } from "./policy";
 import { useSettings } from "../stores/settings";
 import type { GenerationOptions } from "./catalog";
 import { remix } from "./remix";
 import {
+  countUsage,
+  verified,
   getSettings,
   getDB,
   type Asset,
@@ -44,6 +47,20 @@ export async function generate(
   resume?: Job,
   opts?: GenerationOptions,
 ) {
+  if (
+    !verified(await getSettings()) ||
+    key !== useSettings.getState().sessionKey
+  )
+    throw Error("Unlock your verified vault first.");
+  const task = sourceId ? "reference" : output;
+  const studio = provider.id.startsWith("studio-");
+  if (
+    provider.id !== localMotion.id &&
+    (studio !== managed || (managed && sourceId))
+  ) {
+    await logAudit(task, provider.id);
+    throw Error("This route is disabled in your studio.");
+  }
   const ref = sourceId
     ? await (await getDB()).get("assets", sourceId)
     : undefined;
@@ -62,17 +79,23 @@ export async function generate(
           ref?.synthetic === true && !!source,
         )
   ) {
-    await logAudit("restricted-input");
+    await logAudit(task, provider.id);
     throw Error(
       "Paid route disabled or unverified reference. Uploads are local only.",
     );
   }
-  const check = await preflight([prompt, opts?.negative].join(" "));
+  const check = await preflight(
+    [prompt, opts?.negative].join(" "),
+    undefined,
+    provider.id,
+    task,
+  );
   if (!check.ok) throw Error(check.reason);
   if (!consent) {
-    await logAudit("Missing consent");
+    await logAudit(task, provider.id);
     throw Error("Confirm adulthood and consent before generating.");
   }
+  if (!resume) await logAudit(task, provider.id, "allowed");
   if (offline && source) {
     const extend = source.type.startsWith("video/");
     const still = extend ? await lastFrame(source) : source;
@@ -93,12 +116,13 @@ export async function generate(
       spicy,
       synthetic: true,
     });
+    await countUsage(provider.id);
     await useLibrary.getState().refresh();
     return;
   }
   const adapter = getProvider(provider.id)!;
   const capability = source
-    ? provider.id === "horde"
+    ? ["horde", "comfy"].includes(provider.id)
       ? "i2i"
       : "i2v"
     : output === "ai-video"
@@ -127,7 +151,10 @@ export async function generate(
     );
   }
   const free =
-    adapter.id === "pollinations-free" || adapter.id === "horde-guest";
+    studio ||
+    adapter.id === "comfy" ||
+    adapter.id === "pollinations-free" ||
+    adapter.id === "horde-guest";
   if (!free && !provider.keyCiphertext)
     throw Error("Add a provider key first.");
   const token = free ? "" : await decrypt(provider.keyCiphertext!, key);
@@ -166,13 +193,15 @@ export async function generate(
             width: opts?.size,
             height: opts?.size,
             negativePrompt: opts?.negative,
+            motionStrength: opts?.strength,
             params: { model: opts?.model },
           },
           token,
         );
     const queued =
+      (studio && jobId.includes(".")) ||
       adapter.id.startsWith("horde") ||
-      ["fal", "replicate"].includes(adapter.id);
+      ["comfy", "fal", "replicate"].includes(adapter.id);
     if (queued && !resume) {
       const db = await getDB();
       await db.put("jobs", {
@@ -223,7 +252,7 @@ export async function generate(
               error: result.message,
             });
           await useLibrary.getState().refreshJobs();
-          if (adapter.id.startsWith("horde")) return "queued";
+          if (studio || adapter.id.startsWith("horde")) return "queued";
         }
         await wait(Math.min(30000, 4000 * 2 ** Math.floor(i / 5)));
         continue;
@@ -256,9 +285,15 @@ export async function generate(
           mime: blob.type,
           prompt,
           spicy,
-          provider: provider.id,
-          model: resume?.pending?.model ?? opts?.model ?? capability,
-          seed: resume?.pending?.seed ?? opts?.seed,
+          provider: result.provider ?? provider.id,
+          model:
+            result.provider === "cloudflare"
+              ? "FLUX.1 Schnell"
+              : (resume?.pending?.model ?? opts?.model ?? capability),
+          seed:
+            result.provider === "cloudflare"
+              ? undefined
+              : (resume?.pending?.seed ?? opts?.seed),
           synthetic: !resume || resume.pending?.seed !== undefined,
         };
         if (queued && !tags.length) {
@@ -267,6 +302,7 @@ export async function generate(
         await useLibrary.getState().refresh();
       };
       await save(blob, []);
+      await countUsage(result.provider ?? provider.id);
       if (output === "clip" && !source) {
         try {
           const video = await remix(blob, "Live photo", spicy, "", 720);

@@ -15,6 +15,7 @@ export interface GenerationRequest {
 }
 
 export interface JobStatus {
+  provider?: string;
   message?: string;
   state: "queued" | "running" | "done" | "failed";
   progress?: number;

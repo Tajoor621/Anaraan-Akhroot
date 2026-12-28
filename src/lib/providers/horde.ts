@@ -62,7 +62,9 @@ export function horde(personal: boolean): GenerationProvider {
             height: req.height ?? 512,
             steps: 18,
             n: 1,
-            ...(source ? { denoising_strength: 0.5 } : {}),
+            ...(source
+              ? { denoising_strength: req.motionStrength ?? 0.5 }
+              : {}),
           },
           ...(source
             ? {
@@ -92,7 +94,15 @@ export function horde(personal: boolean): GenerationProvider {
         };
       const result = await request("status/" + id);
       const item = result.generations?.[0];
-      if (!item?.img || item.censored || item.state === "censored")
+      if (
+        !item?.img ||
+        item.censored ||
+        (item.state && item.state !== "ok") ||
+        item.gen_metadata?.some(
+          (m: { type: string; value: string }) =>
+            m.type === "censorship" || m.value === "csam",
+        )
+      )
         throw Error("AI Horde returned no usable image.");
       const assetUrl = String(item.img);
       return {

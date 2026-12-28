@@ -1,3 +1,6 @@
+import { comfy } from "./lib/providers/comfy";
+import Capacity from "./Capacity";
+import { managed, routes } from "./lib/studio";
 import Enhance from "./Enhance";
 import Storage from "./Storage";
 import { CHAT_ENABLED, CONTACT_EMAIL, REPOSITORY } from "./config";
@@ -73,8 +76,13 @@ function Studio() {
   const chars = useCharacters();
   const selected = chars.list.find((c) => c.id === charId);
   const assets = useLibrary((s) => s.assets);
-  const allowed = (id: string) => s.zeroCost === false || freeProvider(id);
+  const allowed = (id: string) =>
+    managed
+      ? routes.some((r) => r.id === id)
+      : s.zeroCost === false || freeProvider(id);
   const [output, outputMode] = useState<"image" | "clip" | "ai-video">("image");
+  const [strength, setStrength] = useState(0.5);
+  const [morph, setMorph] = useState("");
   const [setup, setupMode] = useState("venice");
   function addPollinations() {
     setupMode("pollinations");
@@ -101,6 +109,7 @@ function Studio() {
     showLocal(false);
     open("Generate");
     write(text);
+    setMorph("");
     setCaption("");
     mode(motion);
     outputMode("image");
@@ -111,17 +120,18 @@ function Studio() {
   }
   useEffect(() => {
     void refresh();
-    finishConnection(s.sessionKey!)
-      ?.then(async (saved) => {
-        await refresh();
-        choose("pollinations");
-        write(saved.prompt);
-        outputMode(saved.output);
-        say(
-          "Pollinations connected. Review your prompt and allowance before generating.",
-        );
-      })
-      .catch((err) => say(err.message));
+    if (!managed)
+      finishConnection(s.sessionKey!)
+        ?.then(async (saved) => {
+          await refresh();
+          choose("pollinations");
+          write(saved.prompt);
+          outputMode(saved.output);
+          say(
+            "Pollinations connected. Review your prompt and allowance before generating.",
+          );
+        })
+        .catch((err) => say(err.message));
     void useCharacters.getState().load();
     if (location.search.includes("unsupported"))
       say("Share a JPEG, PNG or WebP image.");
@@ -148,7 +158,9 @@ function Studio() {
     ? [...saved, localMotion]
     : output === "ai-video"
       ? saved
-      : [...saved, guest, pollinationsProvider];
+      : managed
+        ? routes.filter((r) => !s.spicyMode || r.adultAllowed)
+        : [...saved, guest, pollinationsProvider, comfy];
   const provider =
     options.find((p) => p.id === id) ??
     options.find((p) => p.id === "pollinations") ??
@@ -176,6 +188,7 @@ function Studio() {
       {status && <p role="status">{status}</p>}
       {tab === "Generate" && (
         <section>
+          <Capacity />
           {jobs
             .filter((j) => j.pending && allowed(j.providerId))
             .map((j) => (
@@ -188,9 +201,10 @@ function Studio() {
                   disabled={busy}
                   onClick={async () => {
                     const account =
-                      j.providerId === guest.id
+                      [...routes, comfy].find((r) => r.id === j.providerId) ??
+                      (j.providerId === guest.id
                         ? guest
-                        : providers.find((p) => p.id === j.providerId);
+                        : providers.find((p) => p.id === j.providerId));
                     if (!account)
                       return say("Reconnect the provider key in Settings.");
                     work(true);
@@ -359,13 +373,15 @@ function Studio() {
                           s.spicyMode,
                           consent,
                           sourceId ??
-                            (provider.id === "horde" && output === "image"
-                              ? reference?.id
+                            (["horde", "comfy"].includes(provider.id) &&
+                            output === "image"
+                              ? morph || reference?.id
                               : undefined),
                           output,
                           say,
                           undefined,
                           {
+                            strength,
                             model: spec.model,
                             seed: (base + i) % 2147483648,
                             size,
@@ -419,7 +435,7 @@ function Studio() {
                         </button>
                         <button
                           type="button"
-                          disabled={s.zeroCost !== false}
+                          disabled={managed || s.zeroCost !== false}
                           aria-pressed={output === "ai-video"}
                           onClick={() => {
                             outputMode("ai-video");
@@ -487,6 +503,7 @@ function Studio() {
                             const c = chars.list.find(
                               (a) => a.id === e.target.value,
                             );
+                            setMorph("");
                             character(e.target.value);
                             fix(String(c?.seed ?? ""));
                             apply(c?.stylePreset ?? "");
@@ -583,6 +600,7 @@ function Studio() {
                     </button>
                   )}
                   {!video &&
+                    !managed &&
                     s.zeroCost === false &&
                     !providers.some((p) => p.id === "pollinations") && (
                       <button type="button" onClick={addPollinations}>
@@ -605,6 +623,17 @@ function Studio() {
                         </label>
                       )}
                     </>
+                  )}
+                  {provider?.id.startsWith("studio-") && (
+                    <label key={provider.id}>
+                      <input required type="checkbox" /> I accept{" "}
+                      <a href="https://aihorde.net/terms">AI Horde terms</a> and{" "}
+                      <a href="https://www.cloudflare.com/terms/">
+                        Cloudflare terms
+                      </a>
+                      . Volunteer workers can see prompts. Anonymous results may
+                      be shared publicly. Use fictional subjects only.
+                    </label>
                   )}
                   {provider?.id.startsWith("horde") && (
                     <>
@@ -629,6 +658,53 @@ function Studio() {
                       </label>
                     </>
                   )}
+                  {provider?.id === "comfy" && (
+                    <label>
+                      <input type="checkbox" required /> Use{" "}
+                      <a href={comfy.tosUrl}>ComfyUI</a> on this device.
+                      Workflow history and images may remain outside the vault.
+                    </label>
+                  )}
+                  {provider &&
+                    ["horde", "comfy"].includes(provider.id) &&
+                    output === "image" && (
+                      <>
+                        <label>
+                          Synthetic reference
+                          <select
+                            value={morph}
+                            onChange={(e) => {
+                              setMorph(e.target.value);
+                              agree(false);
+                            }}
+                          >
+                            <option value="">Use character default</option>
+                            {assets
+                              .filter((a) => a.synthetic && a.kind === "image")
+                              .map((a) => (
+                                <option key={a.id} value={a.id}>
+                                  {a.prompt.slice(0, 40)}
+                                </option>
+                              ))}
+                          </select>
+                        </label>
+                        {(morph || reference) && (
+                          <label>
+                            Change strength · {strength}
+                            <input
+                              type="range"
+                              min="0.1"
+                              max="0.95"
+                              step="0.05"
+                              value={strength}
+                              onChange={(e) =>
+                                setStrength(Number(e.target.value))
+                              }
+                            />
+                          </label>
+                        )}
+                      </>
+                    )}
                   {provider && !offline && (
                     <>
                       <label>
@@ -756,6 +832,8 @@ function Studio() {
                   </label>
                   {provider &&
                     !offline &&
+                    provider.id !== "comfy" &&
+                    !provider.id.startsWith("studio-") &&
                     !provider.id.startsWith("horde") &&
                     provider.id !== "pollinations" &&
                     provider !== pollinationsProvider && (
@@ -834,8 +912,8 @@ function Studio() {
           <label>
             <input
               type="checkbox"
-              disabled={busy}
-              checked={s.zeroCost !== false}
+              disabled={busy || managed}
+              checked={managed || s.zeroCost !== false}
               onChange={async (e) => {
                 agree(false);
                 choose("");
@@ -872,33 +950,45 @@ function Studio() {
             <input
               type="checkbox"
               checked={s.spicyMode}
-              onChange={(e) => s.setSpicyMode(e.target.checked)}
+              disabled={busy}
+              onChange={(e) => {
+                agree(false);
+                void s.setSpicyMode(e.target.checked);
+              }}
             />{" "}
             Spicy mode
           </label>
-          <p>
-            AI Horde guest access is included. Choose a personal key for
-            synthetic references and higher queue priority.
-          </p>
-          <button onClick={() => setupMode("horde")}>
-            Add free AI Horde key
-          </button>
-          <ProviderSetup
-            key={setup}
-            draft={JSON.stringify({ prompt, output })}
-            start={setup}
-            onSaved={(providerId) => {
-              choose(providerId);
-              agree(false);
-              if (setup === "pollinations" && providerId === "pollinations") {
-                open("Generate");
-                say(
-                  "Pollinations key saved. Review your prompt and confirm to generate.",
-                );
-                window.scrollTo(0, 0);
-              }
-            }}
-          />
+          {!managed && (
+            <>
+              {" "}
+              <p>
+                AI Horde guest access is included. Choose a personal key for
+                synthetic references and higher queue priority.
+              </p>
+              <button onClick={() => setupMode("horde")}>
+                Add free AI Horde key
+              </button>
+              <ProviderSetup
+                key={setup}
+                draft={JSON.stringify({ prompt, output })}
+                start={setup}
+                onSaved={(providerId) => {
+                  choose(providerId);
+                  agree(false);
+                  if (
+                    setup === "pollinations" &&
+                    providerId === "pollinations"
+                  ) {
+                    open("Generate");
+                    say(
+                      "Pollinations key saved. Review your prompt and confirm to generate.",
+                    );
+                    window.scrollTo(0, 0);
+                  }
+                }}
+              />
+            </>
+          )}
           <button
             disabled={busy}
             onClick={async () => {

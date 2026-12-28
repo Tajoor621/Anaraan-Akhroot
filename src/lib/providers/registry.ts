@@ -1,3 +1,5 @@
+import { comfy } from "./comfy";
+import { routes } from "../studio";
 import { guest, horde } from "./horde";
 import { pollinationsKeyProvider, pollinationsProvider } from "./pollinations";
 import { remote } from "./remote";
@@ -21,6 +23,8 @@ const localWebGPU: GenerationProvider = {
 };
 
 const providers: Record<string, GenerationProvider> = {
+  ...Object.fromEntries(routes.map((p) => [p.id, p])),
+  comfy,
   [guest.id]: guest,
   horde: horde(true),
   [pollinationsProvider.id]: pollinationsProvider,
