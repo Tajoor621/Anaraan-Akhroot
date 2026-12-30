@@ -12,7 +12,7 @@ const { webkit, devices } = require("playwright"),
     executablePath: process.env.WEBKIT_PATH,
   });
   try {
-    for (const failModel of [false, true]) {
+    for (const [scale, failModel] of [[8, false], [1, true]]) {
       const p = await browser.newPage({
         ...devices["iPhone 13"],
         serviceWorkers: "block",
@@ -42,6 +42,7 @@ const { webkit, devices } = require("playwright"),
       await p
         .locator("input[type=file]")
         .setInputFiles("public/icons/icon-192.png");
+      await p.locator("select").filter({has: p.locator('option[value="8"]')}).selectOption(String(scale));
       await p.getByLabel(/Real-ESRGAN/).check();
       await p.getByLabel(/I have permission/).check();
       opened = true;
@@ -70,11 +71,21 @@ const { webkit, devices } = require("playwright"),
             await el.decode();
             return el.naturalWidth;
           }),
-        192,
+        192 * scale,
       );
+      // An already-open release may still request these retired chunk names.
+      opened = false;
+      assert.deepEqual(await p.evaluate(async () => {
+        const [photo, video, math] = await Promise.all([
+          import("./assets/upscale-D2m2av3t.js"),
+          import("./assets/film-jKjG5Kj8.js"),
+          import("./assets/math-Co48D0Dg.js"),
+        ]);
+        return [typeof photo.enhancePhoto, typeof video.film, typeof math.tiles];
+      }), ["function", "function", "function"]);
       await btn("Save new asset");
       await p.locator("article img").first().waitFor();
-      console.log("WebKit 1×", message);
+      console.log("WebKit", scale, message);
       await p.close();
     }
   } finally {

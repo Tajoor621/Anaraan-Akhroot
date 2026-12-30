@@ -28,6 +28,30 @@ export default defineConfig({
         return html.replace("http://127.0.0.1:8188", origin);
       },
     },
+    // Already-open 150f869 tabs still import these exact production URLs.
+    // Re-export the current processors without keeping a second implementation.
+    {
+      name: "legacy-enhance-imports",
+      apply: "build",
+      generateBundle(_, bundle) {
+        for (const [name, hash] of Object.entries({
+          upscale: "D2m2av3t",
+          film: "jKjG5Kj8",
+          math: "Co48D0Dg",
+        })) {
+          const entry = Object.values(bundle).find(
+            (item) => item.type === "chunk" && item.isEntry &&
+              item.facadeModuleId?.endsWith("/src/lib/" + name + ".ts"),
+          );
+          if (!entry) throw Error("Missing processor entry " + name);
+          this.emitFile({
+            type: "asset",
+            fileName: "assets/" + name + "-" + hash + ".js",
+            source: 'export * from "../' + entry.fileName + '";',
+          });
+        }
+      },
+    },
     react(),
     tailwindcss(),
     VitePWA({
@@ -126,5 +150,12 @@ export default defineConfig({
       devOptions: { enabled: false },
     }),
   ],
-  build: { target: "es2022", sourcemap: false },
+  build: {
+    target: "es2022",
+    sourcemap: false,
+    rolldownOptions: {
+      preserveEntrySignatures: "exports-only",
+      input: ["index.html", "src/lib/upscale.ts", "src/lib/film.ts", "src/lib/math.ts"],
+    },
+  },
 });

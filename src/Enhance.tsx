@@ -146,7 +146,7 @@ export default function Enhance({
   }
   return (
     <section>
-      <p>On device · $0 · Original files stay on this device.</p>
+      <p>Enhance v2 · $0 · Files stay on this device.</p>
       {result && file ? (
         <>
           <div style={{ position: "relative" }}>
@@ -267,6 +267,7 @@ export default function Enhance({
               <label>
                 Scale
                 <select
+                  aria-label="Scale"
                   value={o.scale}
                   onChange={(e) => patch({ scale: Number(e.target.value) })}
                 >
