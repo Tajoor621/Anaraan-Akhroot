@@ -1,3 +1,4 @@
+import { FFmpeg } from "@ffmpeg/ffmpeg";
 import { frameSize } from "./math";
 import {
   Input,
@@ -23,7 +24,6 @@ async function fallback(
   o: Film,
   progress: (n: number) => void,
 ) {
-  const { FFmpeg } = await import("@ffmpeg/ffmpeg");
   const ff = new FFmpeg();
   const base = new URL(import.meta.env.BASE_URL + "runtime/", location.origin);
   const parts = await Promise.all(

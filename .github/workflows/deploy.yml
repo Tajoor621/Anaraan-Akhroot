@@ -34,11 +34,12 @@ jobs:
           VITE_REPOSITORY: ${{ github.repository }}
           VITE_COMFY_ORIGIN: ${{ vars.VITE_COMFY_ORIGIN }}
           VITE_COMFY_CHECKPOINT: ${{ vars.VITE_COMFY_CHECKPOINT }}
-      - run: npx playwright install --with-deps chromium
+      - run: npx playwright install --with-deps chromium webkit
       - run: npm run test:e2e
         env:
           VITE_COMFY_ORIGIN: ${{ vars.VITE_COMFY_ORIGIN }}
           VITE_COMFY_CHECKPOINT: ${{ vars.VITE_COMFY_CHECKPOINT }}
+      - run: node tests/iphone.cjs
       - run: npm run test:managed
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:

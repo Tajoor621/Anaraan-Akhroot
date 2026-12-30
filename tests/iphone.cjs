@@ -1,0 +1,87 @@
+const { webkit, devices } = require("playwright"),
+  assert = require("node:assert/strict");
+(async () => {
+  const { preview } = await import("vite");
+  const base = JSON.parse(
+    require("node:fs").readFileSync("dist/manifest.webmanifest", "utf8"),
+  ).scope;
+  const server = process.env.STUDIO_URL
+    ? null
+    : await preview({ base, preview: { port: 4198, strictPort: true } });
+  const browser = await webkit.launch({
+    executablePath: process.env.WEBKIT_PATH,
+  });
+  try {
+    for (const failModel of [false, true]) {
+      const p = await browser.newPage({
+        ...devices["iPhone 13"],
+        serviceWorkers: "block",
+      });
+      p.setDefaultTimeout(25000);
+      const missing = [];
+      let opened = false;
+      await p.route("**/*", (r) => {
+        const path = new URL(r.request().url()).pathname;
+        if (opened && /\.m?js$/.test(path)) {
+          missing.push(path);
+          return r.abort();
+        }
+        if (failModel && path.endsWith("/general.onnx"))
+          return r.fulfill({ status: 404, body: "missing" });
+        return r.continue();
+      });
+      p.on("pageerror", (e) => console.error(e.message));
+      const btn = (name) =>
+        p.getByRole("button", { name, exact: true }).click();
+      await p.goto(process.env.STUDIO_URL || "http://localhost:4198" + base);
+      await p.fill("[name=dob]", "1990-01-01");
+      for (const name of ["pass", "repeat"])
+        await p.fill("[name=" + name + "]", "passphrase-12345");
+      await btn("Create vault");
+      await btn("Enhance");
+      await p
+        .locator("input[type=file]")
+        .setInputFiles("public/icons/icon-192.png");
+      await p.getByLabel(/Real-ESRGAN/).check();
+      await p.getByLabel(/I have permission/).check();
+      opened = true;
+      await btn("Enhance on device");
+      await p
+        .locator("fieldset")
+        .waitFor({ state: "hidden", timeout: 60000 })
+        .catch(async (e) => {
+          console.error(
+            missing,
+            await p.locator("[role=status]").allTextContents(),
+          );
+          throw e;
+        });
+      assert.deepEqual(missing, []);
+      const message = await p.locator("section [role=status]").innerText();
+      assert.match(
+        message,
+        failModel ? /without Real-ESRGAN/ : /Real-ESRGAN applied/,
+      );
+      assert.equal(
+        await p
+          .locator("section img")
+          .last()
+          .evaluate(async (el) => {
+            await el.decode();
+            return el.naturalWidth;
+          }),
+        192,
+      );
+      await btn("Save new asset");
+      await p.locator("article img").first().waitFor();
+      console.log("WebKit 1×", message);
+      await p.close();
+    }
+  } finally {
+    await browser.close();
+    server?.httpServer.close();
+  }
+})().catch((e) => {
+  console.error(e);
+  process.exitCode = 1;
+});

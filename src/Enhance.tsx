@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { Media } from "./Gallery";
 import Portrait from "./Portrait";
-import type { Controls } from "./lib/upscale";
+import { enhancePhoto, NeuralUnavailable, type Controls } from "./lib/upscale";
+import { film } from "./lib/film";
 import { getDB, type Asset } from "./lib/db";
 import { useLibrary } from "./stores/library";
 import { useSettings } from "./stores/settings";
@@ -78,12 +79,22 @@ export default function Enhance({
             : "Starting"),
       );
     try {
-      const blob = isVideo
-        ? await (await import("./lib/film")).film(file, v, progress)
-        : await (await import("./lib/upscale")).enhancePhoto(file, o, progress);
+      let actual = o;
+      let blob: Blob;
+      if (isVideo) blob = await film(file, v, progress);
+      else {
+        try {
+          blob = await enhancePhoto(file, o, progress);
+        } catch (error) {
+          if (!(error instanceof NeuralUnavailable)) throw error;
+          actual = { ...o, neural: false };
+          say("AI model unavailable. Applying local restoration…");
+          blob = await enhancePhoto(file, actual, progress);
+        }
+      }
       const model = isVideo
         ? "Local video"
-        : o.neural
+        : actual.neural
           ? "Real-ESRGAN general x4v3"
           : "Local restoration";
       show({
@@ -100,11 +111,29 @@ export default function Enhance({
         provenance: {
           model,
           version: "1.0",
-          settings: isVideo ? { ...v } : { ...o },
+          settings: isVideo ? { ...v } : { ...actual },
         },
       });
-      say("Preview ready. The original is unchanged.");
+      say(
+        "Preview ready. " +
+          (isVideo || !o.neural
+            ? "The original is unchanged."
+            : actual.neural
+              ? "Real-ESRGAN applied. The original is unchanged."
+              : "Local restoration applied without Real-ESRGAN. To retry AI enhancement, reconnect, reload the studio and try again."),
+      );
     } catch (e) {
+      if (
+        e instanceof Error &&
+        /importing a module|dynamic.*import|module script|failed to fetch/i.test(
+          e.message,
+        )
+      ) {
+        say(
+          "The local processor is missing. Reconnect, then choose Settings → Check for updates & reload. Your original is unchanged.",
+        );
+        return;
+      }
       say(
         e instanceof Error
           ? e.message

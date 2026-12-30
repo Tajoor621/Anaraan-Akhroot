@@ -13,6 +13,7 @@ export type Controls = {
   look: Look;
   neural: boolean;
 };
+export class NeuralUnavailable extends Error {}
 let model: ort.InferenceSession | undefined;
 async function load(cpu = false) {
   ort.env.wasm.numThreads = 1;
@@ -37,32 +38,37 @@ function surface(w: number, h: number) {
   ctx.imageSmoothingQuality = "high";
   return ctx;
 }
-async function infer(tile: ImageData) {
+async function infer(tile: ImageData, ctx: CanvasRenderingContext2D) {
   const n = 96 * 96,
     data = new Float32Array(n * 3);
   for (let i = 0; i < n; i++)
     for (let k = 0; k < 3; k++) data[k * n + i] = tile.data[i * 4 + k] / 255;
   const input = new ort.Tensor("float32", data, [1, 3, 96, 96]);
-  model ??= await load();
-  let out;
+  let out: ort.InferenceSession.ReturnType | undefined;
   try {
-    out = await model.run({ input });
-  } catch {
-    model = await load(true);
-    out = await model.run({ input });
+    model ??= await load();
+    try {
+      out = await model.run({ input });
+    } catch {
+      const old = model;
+      model = undefined;
+      await old.release().catch(() => {});
+      model = await load(true);
+      out = await model.run({ input });
+    }
+    const result = out.output.data as Float32Array;
+    const img = ctx.createImageData(384, 384);
+    for (let i = 0; i < 384 * 384; i++) {
+      for (let k = 0; k < 3; k++)
+        img.data[i * 4 + k] = result[k * 384 * 384 + i] * 255;
+      img.data[i * 4 + 3] = 255;
+    }
+    ctx.putImageData(img, 0, 0);
+    return ctx.canvas;
+  } finally {
+    input.dispose();
+    out?.output?.dispose();
   }
-  const result = out.output.data as Float32Array;
-  const ctx = surface(384, 384),
-    img = ctx.createImageData(384, 384);
-  for (let i = 0; i < 384 * 384; i++) {
-    for (let k = 0; k < 3; k++)
-      img.data[i * 4 + k] = result[k * 384 * 384 + i] * 255;
-    img.data[i * 4 + 3] = 255;
-  }
-  ctx.putImageData(img, 0, 0);
-  input.dispose();
-  out.output.dispose();
-  return ctx.canvas;
 }
 export async function enhancePhoto(
   file: Blob,
@@ -70,6 +76,12 @@ export async function enhancePhoto(
   progress: (f: number) => void,
 ) {
   const image = await createImageBitmap(file);
+  const buffers: HTMLCanvasElement[] = [];
+  function allocate(w: number, h: number) {
+    const ctx = surface(w, h);
+    buffers.push(ctx.canvas);
+    return ctx;
+  }
   try {
     const s = o.scale,
       w = image.width * s,
@@ -78,11 +90,12 @@ export async function enhancePhoto(
       throw Error(
         "Output exceeds the mobile canvas limit. Choose a smaller scale or crop the source.",
       );
-    const dst = surface(w, h),
+    const dst = allocate(w, h),
       all = tiles(image.width, image.height);
-    const src = surface(96, 96),
-      base = surface(96 * s, 96 * s),
-      detail = surface(96 * s, 96 * s);
+    const src = allocate(96, 96),
+      base = allocate(96 * s, 96 * s),
+      detail = o.neural ? allocate(96 * s, 96 * s) : undefined,
+      scratch = o.neural ? allocate(384, 384) : undefined;
     let finished = 0;
     for (const tile of all) {
       const { x, y } = tile;
@@ -124,14 +137,15 @@ export async function enhancePhoto(
       base.drawImage(src.canvas, 0, 0, size, size);
       const raw = base.getImageData(0, 0, size, size).data;
       let enhanced;
-      if (o.neural) {
-        detail.drawImage(
-          await infer(src.getImageData(0, 0, 96, 96)),
-          0,
-          0,
-          size,
-          size,
-        );
+      if (detail && scratch) {
+        try {
+          await infer(src.getImageData(0, 0, 96, 96), scratch);
+        } catch (error) {
+          throw new NeuralUnavailable("AI inference unavailable", {
+            cause: error,
+          });
+        }
+        detail.drawImage(scratch.canvas, 0, 0, size, size);
         enhanced = detail.getImageData(0, 0, size, size).data;
       }
       const output = dst.getImageData(x * s, y * s, tw, th),
@@ -173,7 +187,7 @@ export async function enhancePhoto(
       await new Promise((resolve) => setTimeout(resolve, 0));
     }
     if (o.look !== "Natural HD") {
-      const layer = surface(w, h);
+      const layer = allocate(w, h);
       lights(layer.canvas, o.look, o.focus);
       dst.drawImage(layer.canvas, 0, 0);
     }
@@ -185,5 +199,6 @@ export async function enhancePhoto(
     );
   } finally {
     image.close();
+    for (const canvas of buffers) canvas.width = canvas.height = 0;
   }
 }
