@@ -1,3 +1,4 @@
+import { wanName } from "./providers/wan";
 import { checkpoint } from "./providers/comfy";
 export const styles = [
   "",
@@ -30,6 +31,16 @@ export function catalog(id: string, video: boolean, spicy: boolean): Choice[] {
     negative = false,
     seed = true,
   ) => ({ model, sizes, cost, safe, negative, seed });
+  if (id === "comfy-wan")
+    return [
+      choice(
+        wanName,
+        [512, 704],
+        "$0 · your GPU",
+        "Synthetic sources only",
+        true,
+      ),
+    ];
   if (id === "comfy")
     return [
       choice(
@@ -121,6 +132,7 @@ export function catalog(id: string, video: boolean, spicy: boolean): Choice[] {
   ];
 }
 export type GenerationOptions = {
+  durationSec?: number;
   adultQueue?: boolean;
   strength?: number;
   model: string;

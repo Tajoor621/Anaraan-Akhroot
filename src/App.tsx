@@ -1,3 +1,5 @@
+import EngineCheck from "./EngineCheck";
+import { wan } from "./lib/providers/wan";
 import WorkflowPicker from "./WorkflowPicker";
 import QueueStatus from "./QueueStatus";
 import TemplateStudio from "./TemplateStudio";
@@ -84,6 +86,7 @@ function Studio() {
       ? routes.some((r) => r.id === id)
       : s.zeroCost === false || freeProvider(id);
   const [output, outputMode] = useState<"image" | "clip" | "ai-video">("image");
+  const [seconds, setSeconds] = useState(2);
   const [strength, setStrength] = useState(0.5);
   const [photo, photoMode] = useState(false);
   const [adultQueue, adultMode] = useState(false);
@@ -174,9 +177,11 @@ function Studio() {
   const options = photo
     ? photoOptions
     : video
-      ? [...saved, localMotion]
+      ? [...saved, localMotion, ...(managed ? [] : [wan])]
       : output === "ai-video"
-        ? saved
+        ? managed
+          ? []
+          : [...saved, wan]
         : managed
           ? routes.filter((r) => !s.spicyMode || r.adultAllowed)
           : [...saved, guest, pollinationsProvider, comfy];
@@ -184,6 +189,7 @@ function Studio() {
     options.find((p) => p.id === id) ??
     options.find((p) => p.id === "pollinations") ??
     options[0];
+  const gpuVideo = provider?.id === wan.id;
   const offline = provider === localMotion;
   const models = catalog(
     provider?.id ?? "",
@@ -205,7 +211,7 @@ function Studio() {
     provider?.id.startsWith("horde");
   async function collectJob(j: Job, watch = false) {
     const account =
-      [...routes, comfy].find((r) => r.id === j.providerId) ??
+      [...routes, comfy, wan].find((r) => r.id === j.providerId) ??
       (j.providerId === guest.id
         ? guest
         : providers.find((p) => p.id === j.providerId));
@@ -503,6 +509,7 @@ function Studio() {
                           undefined,
                           {
                             adultQueue: !!hordeAdultAvailable && adultQueue,
+                            durationSec: gpuVideo ? seconds : undefined,
                             strength,
                             model: spec.model,
                             seed: (base + i) % 2147483648,
@@ -522,7 +529,9 @@ function Studio() {
                         });
                       if (pending) {
                         say(
-                          "Queued in AI Horde · " +
+                          (provider.id.startsWith("comfy")
+                            ? "Queued in ComfyUI · "
+                            : "Queued in AI Horde · ") +
                             pending +
                             " pending. Check progress in Generate.",
                         );
@@ -557,14 +566,22 @@ function Studio() {
                         </button>
                         <button
                           type="button"
-                          disabled={managed || s.zeroCost !== false}
+                          disabled={managed}
                           aria-pressed={output === "ai-video"}
                           onClick={() => {
                             outputMode("ai-video");
+                            choose(
+                              s.zeroCost === false &&
+                                saved.some((p) => p.id === "pollinations")
+                                ? "pollinations"
+                                : wan.id,
+                            );
                             agree(false);
                           }}
                         >
-                          AI video · Paid
+                          {s.zeroCost === false
+                            ? "AI video · Paid"
+                            : "AI video · GPU"}
                         </button>
                       </div>
                       {output === "clip" ? (
@@ -575,8 +592,9 @@ function Studio() {
                         </p>
                       ) : (
                         <p>
-                          Wan 2.2 Fast · 5 seconds · 480p · Silent. Requires a
-                          funded Pollinations key.
+                          {gpuVideo
+                            ? "Generate silent video directly from text using your own ComfyUI installation."
+                            : "Wan 2.2 Fast · 5 seconds · 480p · Silent. Requires a funded Pollinations key."}
                         </p>
                       )}
                     </>
@@ -698,6 +716,7 @@ function Studio() {
                     <label>
                       Provider
                       <select
+                        aria-label="Provider"
                         value={provider.id}
                         onChange={(e) => {
                           adultMode(false);
@@ -802,11 +821,31 @@ function Studio() {
                       </label>
                     </>
                   )}
-                  {provider?.id === "comfy" && (
+                  {gpuVideo && (
+                    <label>
+                      Clip length
+                      <select
+                        value={seconds}
+                        onChange={(e) => {
+                          setSeconds(Number(e.target.value));
+                          agree(false);
+                        }}
+                      >
+                        <option value="2">2 seconds · 49 frames</option>
+                        <option value="5">5 seconds · 121 frames</option>
+                      </select>
+                    </label>
+                  )}
+                  {(gpuVideo || provider?.id === "comfy") && (
+                    <EngineCheck key={provider?.id} motion={gpuVideo} />
+                  )}
+                  {(gpuVideo || provider?.id === "comfy") && (
                     <label>
                       <input type="checkbox" required /> Use{" "}
-                      <a href={comfy.tosUrl}>ComfyUI</a> on this device.
-                      Workflow history and images may remain outside the vault.
+                      <a href={gpuVideo ? wan.tosUrl : comfy.tosUrl}>
+                        {gpuVideo ? "Wan 2.2" : "ComfyUI"}
+                      </a>{" "}
+                      on my own hardware. I accept the model terms.
                     </label>
                   )}
                   {provider &&
@@ -977,7 +1016,7 @@ function Studio() {
                   </label>
                   {provider &&
                     !offline &&
-                    provider.id !== "comfy" &&
+                    !provider.id.startsWith("comfy") &&
                     !provider.id.startsWith("studio-") &&
                     !provider.id.startsWith("horde") &&
                     provider.id !== "pollinations" &&
@@ -1007,7 +1046,9 @@ function Studio() {
                           : output === "clip"
                             ? "Create animated clip"
                             : output === "ai-video"
-                              ? "Generate paid video"
+                              ? gpuVideo
+                                ? "Generate GPU video"
+                                : "Generate paid video"
                               : photo
                                 ? "Restyle photo"
                                 : "Generate image"}
@@ -1089,7 +1130,7 @@ function Studio() {
           <p>
             {managed
               ? "Studio membership covers hosted generation."
-              : "Zero-cost mode excludes billed APIs. Local editing and animation need no API key."}
+              : "Zero-cost mode excludes billed APIs. Local editing and animation need no key. AI video supports your own ComfyUI GPU."}
           </p>
           <details>
             <summary>Characters</summary>

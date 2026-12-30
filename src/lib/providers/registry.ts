@@ -1,3 +1,4 @@
+import { wan } from "./wan";
 import { comfy } from "./comfy";
 import { routes } from "../studio";
 import { guest, horde } from "./horde";
@@ -24,6 +25,7 @@ const localWebGPU: GenerationProvider = {
 
 const providers: Record<string, GenerationProvider> = {
   ...Object.fromEntries(routes.map((p) => [p.id, p])),
+  [wan.id]: wan,
   comfy,
   [guest.id]: guest,
   horde: horde(true),

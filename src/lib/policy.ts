@@ -1,5 +1,6 @@
 export const freeProvider = (id: string) =>
   [
+    "comfy-wan",
     "comfy",
     "studio-auto",
     "studio-cloudflare",

@@ -75,7 +75,7 @@ export default function ProviderSetup({
             .filter(
               (p) =>
                 (!zero || p.id === "horde") &&
-                p.id !== "comfy" &&
+                !p.id.startsWith("comfy") &&
                 !p.id.startsWith("studio-") &&
                 p.id !== "horde-guest" &&
                 p.id !== "local-webgpu" &&

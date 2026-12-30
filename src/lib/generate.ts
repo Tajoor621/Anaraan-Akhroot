@@ -141,20 +141,33 @@ export async function generate(
     const img = await createImageBitmap(refImageBlob),
       c = document.createElement("canvas");
     c.width = c.height = opts?.size ?? 512;
-    c.getContext("2d")!.drawImage(img, 0, 0, c.width, c.height);
+    const side = Math.min(img.width, img.height);
+    c.getContext("2d")!.drawImage(
+      img,
+      (img.width - side) / 2,
+      (img.height - side) / 2,
+      side,
+      side,
+      0,
+      0,
+      c.width,
+      c.height,
+    );
     img.close();
+    const format = provider.id === "comfy" ? "image/png" : "image/webp";
     refImageBlob = await new Promise<Blob>((res, rej) =>
       c.toBlob(
         (b) =>
-          b?.type === "image/webp"
+          b?.type === format
             ? res(b)
-            : rej(Error("WebP encoding unavailable")),
-        "image/webp",
+            : rej(Error("Reference encoding unavailable")),
+        format,
       ),
     );
   }
   const free =
     studio ||
+    adapter.id === "comfy-wan" ||
     adapter.id === "comfy" ||
     adapter.id === "pollinations-free" ||
     adapter.id === "horde-guest";
@@ -196,6 +209,7 @@ export async function generate(
             width: opts?.size,
             height: opts?.size,
             negativePrompt: opts?.negative,
+            durationSec: opts?.durationSec,
             motionStrength: opts?.strength,
             params: {
               model: opts?.model,
@@ -207,7 +221,7 @@ export async function generate(
     const queued =
       (studio && jobId.includes(".")) ||
       adapter.id.startsWith("horde") ||
-      ["comfy", "fal", "replicate"].includes(adapter.id);
+      ["comfy-wan", "comfy", "fal", "replicate"].includes(adapter.id);
     if (queued && !resume) {
       const db = await getDB();
       await db.put("jobs", {
@@ -246,7 +260,9 @@ export async function generate(
           });
           await useLibrary.getState().refreshJobs();
         }
-        throw Error("Provider failed. Check content rules and credits.");
+        throw Error(
+          result.error || "Provider failed. Check content rules and credits.",
+        );
       }
       if (result.state !== "done") {
         if (result.message) report?.(result.message);
@@ -261,7 +277,9 @@ export async function generate(
             });
           await useLibrary.getState().refreshJobs();
           if (
-            (studio || adapter.id.startsWith("horde")) &&
+            (studio ||
+              adapter.id.startsWith("comfy") ||
+              adapter.id.startsWith("horde")) &&
             (!watchQueue || Date.now() >= watchUntil)
           )
             return "queued";
