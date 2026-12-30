@@ -15,6 +15,7 @@ async function run() {
   try {
     for (const name of [
       "vault",
+      "gpu",
       "dashboard",
       "mobile",
       "files",

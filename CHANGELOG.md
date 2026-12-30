@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Added native ComfyUI Wan 2.2 text, image and extension workflows in standalone Zero-cost mode. Added model readiness checks, a verified optional model installer and private HTTPS engine support.
+- Added resumable ComfyUI video collection and browser tests for all four GPU workflows using simulated responses.
+
 - Renamed the dashboard to Anaraan Akhroot Studio while preserving vault compatibility.
 - Added four task shortcuts, separate upload prompts, local output defaults and a live Horde queue check.
 - Added an opt-in fictional-adult text queue on standalone Horde. Reference jobs stay filtered. Zero-cost key setup shows only the personal Horde option.

@@ -47,6 +47,7 @@ test("Uploads never qualify for provider generation", () => {
     "studio-cloudflare",
     "studio-horde",
     "comfy",
+    "comfy-wan",
     "fal",
     "replicate",
   ])

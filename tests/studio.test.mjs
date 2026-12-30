@@ -147,7 +147,7 @@ test("ComfyUI sends a synthetic reference to loopback and collects the selected 
       prompt: "autumn garden",
       capability: "i2i",
       spicy: false,
-      refImageBlob: new Blob(["fixture"]),
+      refImageBlob: new Blob(["fixture"], { type: "image/webp" }),
       motionStrength: 0.4,
     },
     "",

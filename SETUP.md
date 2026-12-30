@@ -14,7 +14,7 @@ The GitHub Pages deployment is the standalone edition. It does not run Workers. 
 
 - Managed builds disable direct remote generation, account sign-in and BYOK setup. In Spicy mode text requests use the AI Horde adult queue for consenting fictional adults. Under Standard, automatic routing prefers Cloudflare and uses AI Horde when capacity is unavailable. The automatic route may use the provider’s default dimensions. Choose a specific queue for reproducible model settings. Selecting a capped provider explicitly returns `quota_exhausted`. No censorship retry or paid fallback occurs.
 - POST JSON to `/studio/generate` with a Bearer invitation token and fields `userId`, `adultVerified: true`, `consent: true`, `tier` (normal or adult), `task: "text2img"`, `prompt` and optional `provider` (auto, cloudflare or horde), `size`, `model`, `seed`. A 202 carries a signed jobId. Repeat with that jobId before expiry to collect. GET `/studio/quota?userId=...` uses the same token. Standalone Worker deployment also accepts the root paths. No media or prompts are written to KV. Volunteers can see requests and anonymous generations may become public. Only the device stores vault history.
-- The Worker rejects **every** image input, including uncertain ages. No face or age classifier is installed. Use device Enhance for uploads. For one synthetic Gallery reference, use standalone personal AI Horde or Local ComfyUI. ComfyUI must be running on the same device at 127.0.0.1 port 8188 with CORS restricted to your exact studio origin. Set VITE_COMFY_CHECKPOINT to an installed compatible checkpoint. The default is sd_xl_base_1.0.safetensors. Browser local network restrictions can prevent access. ComfyUI stores input, output and workflow history outside this vault. Never expose it publicly.
+- The Worker rejects **every** image input, including uncertain ages. No face or age classifier is installed. Use device Enhance for uploads. For one synthetic Gallery reference, use standalone personal AI Horde or Local ComfyUI. ComfyUI defaults to 127.0.0.1 port 8188. For a separate GPU computer see the setup below. Set VITE_COMFY_CHECKPOINT to an installed compatible checkpoint. The default is sd_xl_base_1.0.safetensors. Browser local network restrictions can prevent access. ComfyUI stores input, output and workflow history outside this vault. Never expose it publicly.
 - The encrypted ledger counts successful generation requests. Server counters reserve submissions before processing, including failed requests. Gallery edits do not consume remote capacity. KV is eventually consistent and supports one write per second to a key. Space submissions apart. Concurrent members on the same ID can see stale counts. Use the Free plan as the hard spending boundary. Audit entries omit prompts and expire at the next pruning pass after 30 days.
 
 ## Last verified 2026-12-28
@@ -35,3 +35,28 @@ Run `npm run verify:quotas` with curl installed to recheck live documentation. R
 ## Checks
 
 Run `npm ci`, `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`, `npx playwright install chromium`, `npm run test:e2e` and `npm run test:managed`. Browser provider responses are simulated. Check the real account’s free plan and policies separately.
+
+## Run all four AI workflows on your own GPU
+
+The standalone build connects directly to your own [ComfyUI](https://github.com/Comfy-Org/ComfyUI) installation. GitHub Pages serves static files and does not supply GPU compute. No cloud credits or operator API key are involved. Model downloads, storage, electricity and capable hardware are still required.
+
+1. Install a current ComfyUI release on a compatible computer. Follow the [native Wan 2.2 guide](https://docs.comfy.org/tutorials/video/wan/wan2_2). Confirm its SDXL and Wan 2.2 5B examples run locally before connecting a phone.
+2. Review the model licenses. The [SDXL base repository](https://huggingface.co/stabilityai/stable-diffusion-xl-base-1.0) lists OpenRAIL++ and the [Wan 2.2 repackaged repository](https://huggingface.co/Comfy-Org/Wan_2.2_ComfyUI_Repackaged) lists Apache 2.0. These weights are optional and are never bundled in the app.
+3. From this repository on the GPU computer, run the check below with Node 22.18 or newer. Replace the example directory with the folder containing ComfyUI's main.py and models directory. The first command only checks local files. The second downloads missing weights from pinned revisions, verifies publisher SHA-256 checksums, and refuses to replace a different file. Select image or video instead of all for a smaller install.
+
+```sh
+npm run models -- /path/to/ComfyUI all
+npm run models -- /path/to/ComfyUI all --download
+```
+
+| Mode | Model files | Approximate disk |
+| --- | --- | --- |
+| image | checkpoints/sd_xl_base_1.0.safetensors | 6.94 GB |
+| video | diffusion_models/wan2.2_ti2v_5B_fp16.safetensors, text_encoders/umt5_xxl_fp8_e4m3fn_scaled.safetensors, vae/wan2.2_vae.safetensors | 18.15 GB |
+
+4. Restart ComfyUI. For same-machine use, keep its listener on loopback and set the CORS origin to the exact PWA origin, such as `--enable-cors-header https://tajoor621.github.io`. Use a dedicated trusted origin where possible. All Pages projects on the same host share that origin. Browser local-network restrictions may block this route.
+5. On iPhone or Android, loopback refers to the phone. To use another computer, use a trusted private HTTPS endpoint that only your devices can reach, with a valid certificate and the same CORS restriction. Never expose an unauthenticated ComfyUI server to the public internet. Set the Actions repository variable `VITE_COMFY_ORIGIN` to that exact HTTPS origin without a trailing slash, then run the deployment workflow. For a private build, set the same variable before building. Its value is public in the client bundle. Never put a token or credentials in it. The app sends no cookies. The optional `VITE_COMFY_CHECKPOINT` variable selects a compatible installed image checkpoint.
+6. In Generate, choose ComfyUI for Text to photo or Photo to photo. For Text → Video choose AI video · GPU. For Image to video select a synthetic Gallery image or video and choose Wan 2.2 as provider. Check engine inspects installed files and nodes. It cannot guarantee enough GPU memory. Start with 512 × 512 and 49 frames. The longer choice uses 121 frames at 24 fps. Both produce silent video.
+7. Use Check & save result or Watch queue to collect a pending job. Keep ComfyUI running until the output has been collected. ComfyUI can retain history, references and output files outside the encrypted vault. Uploaded files remain limited to non-generative local tools. If there is no GPU, use AI Horde for text images and the on-device animation or template tools for motion.
+
+The browser tests simulate the ComfyUI HTTP contract with local media fixtures. For hardware acceptance, run a small text image, restyle the saved image, animate the result and extend the saved clip on the actual machine. Confirm the MP4 plays in Gallery and the ComfyUI history shows a single job per requested variant.

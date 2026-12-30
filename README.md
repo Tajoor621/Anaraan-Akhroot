@@ -19,7 +19,8 @@ Choose a tool on Generate. The gold highlight shows the active workflow.
 | Text to photo | AI Horde guest queue, live network load check | Online, queue time varies. Guest prompts and results can be shared. |
 | Photo to photo | Local effects for files, AI restyling for synthetic references | AI restyling needs a personal Horde key or local ComfyUI in standalone mode. |
 | Enhance | Tiled on-device photo and video processing | Allow the initial runtime download. |
-| Image to video | Four-second silent motion effect | AI video requires an explicitly enabled funded provider. |
+| Image to video | Silent local motion or native Wan 2.2 inference | AI video uses your own ComfyUI GPU or an explicitly enabled funded provider. |
+| Text to video | Wan 2.2 or a generated still with local motion | [Set up your GPU](SETUP.md#run-all-four-ai-workflows-on-your-own-gpu) for generative video. |
 
 The public app uses **Anaraan Akhroot Studio**. Vault identifiers, backup verification labels and cache migration keys keep their original values for existing installations.
 
@@ -27,7 +28,7 @@ The public app uses **Anaraan Akhroot Studio**. Vault identifiers, backup verifi
 
 - **Generate** supports provider and model selection, supported sizes, style, optional fixed seeds, up to four sequential variants and model-dependent negatives. Weight notation such as `(sunlight:1.2)` passes through to the model. Interpretation and reproducibility vary. Estimates are per request, not quotes. Confirm current billing and terms before sending. Never retry a charged submission without checking provider history.
 - **Settings → Characters** stores descriptions, the last 30 distinct successful prompt drafts, seed, style and a synthetic reference. Personal AI Horde image requests can use that reference. LoRA identifiers are stored for future compatible models. No selected adapter uploads LoRAs. Chat data is retained with CHAT_ENABLED off.
-- **Photo → Video** and Extend take new, internally generated references. Zero-cost mode records a silent four-second zoom with an optional caption on device. Extend starts from the last frame and saves a new silent combination. Keep the app visible during recording. With an explicitly selected AI provider, Extend sends the last frame and preserves the provider clip if stitching fails. Animated still uses one image request and local camera effects. AI video is separate.
+- **Photo → Video** and Extend take new, internally generated references. In Zero-cost mode you can choose Wan 2.2 on a private GPU. The default local effect records a silent four-second zoom with an optional caption on device. Extend starts from the last frame and saves a new silent combination. Keep the app visible during recording. With an explicitly selected AI provider, Extend sends the last frame and preserves the provider clip if stitching fails. Animated still uses one image request and local camera effects. AI video is separate.
 - **Queue** persists asynchronous Horde, fal.ai and Replicate jobs. Reopen Generate to check and collect results, or use Watch queue for a bounded foreground check without another submission. Transient polling failures back off. Submissions are never automatically rebilled. Direct synchronous requests cannot resume after the browser kills the tab. Results may expire.
 - **Add File**, **Remix**, HD portrait and **Enhance** process local files without a media proxy. File Studio uses lighting keywords and creative effects such as Floral, Collage and Comic. Use Gallery → Enhance to create a new copy. A failed or undone preview leaves the source intact.
 - **Gallery** searches prompts, tags, project and provider. It supports favorites, deletion, 24 results per page, page JSON export up to 24 MiB of raw assets, individual download and file sharing where the OS supports it. Downloads and Gallery exports are unencrypted. Do not confuse them with a vault backup.
@@ -40,7 +41,7 @@ The public app uses **Anaraan Akhroot Studio**. Vault identifiers, backup verifi
 | Device vault, editing, enhancement, download, local recording | $0 | Device compute, storage and bandwidth |
 | AI Horde guest or personal key | $0 | Volunteer queue and kudos. Standalone defaults to standard filtering. When Spicy is on, text-only requests can explicitly select the fictional-adult queue. Managed text requests support a fictional adult queue. Guest results may be shared for dataset use |
 | Pollinations Classic | $0 | Limited standard access. Verification or capacity restrictions can prevent browser requests |
-| Authenticated Pollinations, Venice, fal.ai, Replicate and AI video | $0 | BYOK or user-authorized account credits. Disabled in Zero-cost mode, which defaults on |
+| Authenticated Pollinations, Venice, fal.ai, Replicate and paid cloud video | $0 | BYOK or user-authorized account credits. Disabled in Zero-cost mode, which defaults on |
 | Hosting and CI | $0 within published free limits | No subscription required by the app |
 
 Spicy mode and Zero-cost mode are independent. Spicy starts on for verified adults. A free route does not guarantee permission for adult content. No automatic fallback to a paid route. Free tiers often prohibit adult content. Paid access also requires an eligible model and compliance with provider rules. Local text-to-image WebGPU generation remains a stub.
