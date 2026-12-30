@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Separated negative prompts from scene instructions. Added field-specific safety explanations and corrected false positives for common photo edits, kind expressions and forced perspective.
+
 - Added frame-by-frame local MP4 export for still animation, templates, portrait lighting and video extension in browsers without MediaRecorder.
 
 - Added local WebP conversion for synthetic Horde references on browsers with PNG-only canvas export.

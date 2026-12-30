@@ -121,6 +121,11 @@ function Studio() {
     [consent, agree] = useState(false),
     [busy, work] = useState(false),
     [status, say] = useState("");
+  const policyNotice = status.includes("blocked by the local safety policy");
+  const notice = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (policyNotice) notice.current?.scrollIntoView({ block: "center" });
+  }, [policyNotice, status]);
   const source = assets.find((a) => a.id === sourceId)?.blob;
   function draft(text: string, motion: boolean, blob?: Blob) {
     attach(undefined);
@@ -299,9 +304,17 @@ function Studio() {
           </span>
         </div>
       )}
-      {status && <p role="status">{status}</p>}
+      {status && (
+        <p ref={notice} role={policyNotice ? "alert" : "status"}>
+          {status}
+        </p>
+      )}
       {tab === "Generate" && (
-        <section>
+        <section
+          onChange={() => {
+            if (policyNotice) say("");
+          }}
+        >
           <WorkflowPicker
             busy={busy}
             active={
@@ -560,6 +573,8 @@ function Studio() {
                           undefined,
                           {
                             animation,
+                            character: selected?.systemPrompt,
+                            text: prompt.trim(),
                             adultQueue: !!hordeAdultAvailable && adultQueue,
                             durationSec: gpuVideo ? seconds : undefined,
                             strength,
@@ -879,6 +894,13 @@ function Studio() {
                           </select>
                         </label>
                       )}
+                      {hordeAdultAvailable && !adultQueue && (
+                        <p>
+                          Spicy mode is on. This queue still uses standard
+                          filtering. Choose Fictional adults for eligible
+                          text-only requests.
+                        </p>
+                      )}
                       <QueueStatus
                         models={models.map((m) => m.model)}
                         select={(name) => {
@@ -995,7 +1017,10 @@ function Studio() {
                           Style
                           <select
                             value={style}
-                            onChange={(e) => apply(e.target.value)}
+                            onChange={(e) => {
+                              apply(e.target.value);
+                              agree(false);
+                            }}
                           >
                             {styles.map((x) => (
                               <option key={x} value={x}>
@@ -1013,9 +1038,20 @@ function Studio() {
                             Negative prompt
                             <input
                               value={negative}
-                              onChange={(e) => exclude(e.target.value)}
+                              placeholder="blur, low detail"
+                              aria-describedby="exclusion-help"
+                              onChange={(e) => {
+                                exclude(e.target.value);
+                                agree(false);
+                              }}
                             />
                           </label>
+                        )}
+                        {spec.negative && (
+                          <p id="exclusion-help">
+                            List unwanted features as comma-separated labels.
+                            Exclusions are checked separately from the scene.
+                          </p>
                         )}
                         {spec.seed && (
                           <label>

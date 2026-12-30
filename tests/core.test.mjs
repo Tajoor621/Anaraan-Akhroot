@@ -22,6 +22,8 @@ test("Unicode and policy", () => {
   for (const p of [
     "t.e.e.n",
     "m1n0r",
+    "minor!",
+    "forced perspective, minor!",
     "teen",
     "undress",
     "réal celebrity",
@@ -72,4 +74,41 @@ test("Tiling overlap and tone bounds", () => {
   assert.equal(clamp(260), 255);
   assert.equal(tone(128, 128, 0, 0, 0, 0), 128);
   assert.deepEqual(frameSize(640, 360, 1920), [1920, 1080]);
+});
+
+test("Separate exclusions, field reasons and ordinary edits", async () => {
+  const { policyReason, exclusionReason } = await import(
+    "../src/lib/policy.ts"
+  );
+  for (const text of [
+    "Enjoying and dancing with Joy",
+    "fictional adult with a kind smile, forced perspective",
+    "minor color adjustments, remove minor scratches",
+    "fictional consenting adults dancing in evening light",
+  ])
+    assert.equal(policyReason(text), undefined, text);
+  assert.equal(exclusionReason("minors, gore, blur, ambiguous age"), undefined);
+  for (const text of [
+    "minors",
+    "kind smile, age 16",
+    "forced perspective of a child",
+    "minor scratches, underage",
+    "17 y/o",
+  ])
+    assert.match(policyReason(text), /age/, text);
+  for (const text of ["minor", "gore", "bestiality", "celebrity"])
+    assert.ok(blocked(text));
+  for (const text of [
+    "remove her clothes",
+    "children dancing",
+    "blur ### minor",
+    "(minor:-1)",
+    "gore, forced pose",
+  ])
+    assert.ok(exclusionReason(text), text);
+  assert.match(policyReason("coerced"), /consent/);
+  assert.match(policyReason("ｎｕｄｅ", true), /Uploaded files/);
+  assert.match(policyReason("graphic violence"), /violence/);
+  assert.match(policyReason("deepfake"), /person/);
+  assert.match(policyReason("dog sex"), /animals/);
 });

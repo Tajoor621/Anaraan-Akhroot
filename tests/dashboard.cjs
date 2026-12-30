@@ -65,25 +65,65 @@ const { chromium } = require("playwright"),
     await btn("Text to photo");
     assert.equal(submissions.length, 0);
     await p.getByLabel("Queue", { exact: true }).selectOption("adult");
-    for (const text of ["minor", "fictional adult in a winter coat"]) {
+    await p.getByText("Style, seed & variants").click();
+    await p.getByLabel("Negative prompt").fill("remove her clothes");
+    await p
+      .locator("textarea:visible")
+      .fill("fictional adult in a winter coat");
+    for (const box of await p.locator("form input[type=checkbox]").all())
+      await box.check();
+    await btn("Generate image");
+    await p
+      .getByRole("alert")
+      .filter({ hasText: /Negative prompt blocked by.*transformation/ })
+      .waitFor();
+    assert.equal(submissions.length, 0);
+    await p.getByLabel("Negative prompt").fill("minors, gore, blur");
+    assert.equal(await p.getByRole("alert").count(), 0);
+    for (const text of [
+      "minor",
+      "fictional adult in a winter coat, kind smile",
+    ]) {
       await p.locator("textarea:visible").fill(text);
       for (const box of await p.locator("form input[type=checkbox]").all())
         await box.check();
       await btn("Generate image");
       if (text === "minor") {
-        await p.getByText(/blocked by/).waitFor();
+        await p.getByText(/Prompt blocked by.*unclear age/).waitFor();
         assert.equal(submissions.length, 0);
       }
     }
     await p.getByText(/Queued in AI Horde/).waitFor();
     assert.equal(submissions.length, 1);
     assert.equal(submissions[0].nsfw, true);
+    assert.equal(
+      submissions[0].prompt,
+      "fictional adult in a winter coat, kind smile ### minors, gore, blur",
+    );
     assert.deepEqual(submissions[0].models, ["Deliberate"]);
     assert.equal(submissions[0].source_image, undefined);
     await btn("Settings");
     const provider = p.getByLabel("Provider", { exact: true });
     assert.equal(await provider.inputValue(), "horde");
     assert.equal(await provider.locator("option").count(), 1);
+    await p.getByText("Characters", { exact: true }).click();
+    await p.fill("[name=name]", "Test profile");
+    await p.fill("[name=bio]", "celebrity");
+    await btn("Save character");
+    await p.getByText("Edit character").waitFor();
+    await btn("Generate");
+    await p
+      .getByRole("combobox", { name: "Character", exact: true })
+      .selectOption({ label: "Test profile" });
+    await p.locator("textarea:visible").fill("Enjoying and dancing with Joy");
+    for (const box of await p.locator("form input[type=checkbox]").all())
+      await box.check();
+    await btn("Generate image");
+    await p
+      .getByRole("alert")
+      .filter({ hasText: /Character description blocked by.*real person/ })
+      .waitFor();
+    assert.equal(submissions.length, 1);
     console.log(
       "Dashboard, upload defaults, queue selection and preflight passed",
     );

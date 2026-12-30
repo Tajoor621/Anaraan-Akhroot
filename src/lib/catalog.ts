@@ -141,6 +141,8 @@ export function catalog(id: string, video: boolean, spicy: boolean): Choice[] {
   ];
 }
 export type GenerationOptions = {
+  character?: string;
+  text?: string;
   animation?: import("./remix").ClipOptions;
   durationSec?: number;
   adultQueue?: boolean;

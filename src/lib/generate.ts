@@ -87,10 +87,11 @@ export async function generate(
     );
   }
   const check = await preflight(
-    [prompt, opts?.negative].join(" "),
+    prompt,
     undefined,
     provider.id,
     task,
+    offline ? undefined : opts,
   );
   if (!check.ok) throw Error(check.reason);
   if (!consent) {
