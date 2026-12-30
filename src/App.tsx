@@ -1,3 +1,5 @@
+import WorkflowPicker from "./WorkflowPicker";
+import QueueStatus from "./QueueStatus";
 import TemplateStudio from "./TemplateStudio";
 import { comfy } from "./lib/providers/comfy";
 import Capacity from "./Capacity";
@@ -83,6 +85,9 @@ function Studio() {
       : s.zeroCost === false || freeProvider(id);
   const [output, outputMode] = useState<"image" | "clip" | "ai-video">("image");
   const [strength, setStrength] = useState(0.5);
+  const [photo, photoMode] = useState(false);
+  const [adultQueue, adultMode] = useState(false);
+  const [filePrompt, editFile] = useState("");
   const [morph, setMorph] = useState("");
   const [setup, setupMode] = useState("venice");
   function addPollinations() {
@@ -113,6 +118,8 @@ function Studio() {
   const source = assets.find((a) => a.id === sourceId)?.blob;
   function draft(text: string, motion: boolean, blob?: Blob) {
     attach(undefined);
+    photoMode(false);
+    adultMode(false);
     showLocal(false);
     open("Generate");
     write(text);
@@ -161,13 +168,18 @@ function Studio() {
         video ? "i2v" : output === "ai-video" ? "t2v" : "t2i",
       ),
   );
-  const options = video
-    ? [...saved, localMotion]
-    : output === "ai-video"
-      ? saved
-      : managed
-        ? routes.filter((r) => !s.spicyMode || r.adultAllowed)
-        : [...saved, guest, pollinationsProvider, comfy];
+  const photoOptions = managed
+    ? []
+    : [...saved.filter((p) => p.id === "horde"), comfy];
+  const options = photo
+    ? photoOptions
+    : video
+      ? [...saved, localMotion]
+      : output === "ai-video"
+        ? saved
+        : managed
+          ? routes.filter((r) => !s.spicyMode || r.adultAllowed)
+          : [...saved, guest, pollinationsProvider, comfy];
   const provider =
     options.find((p) => p.id === id) ??
     options.find((p) => p.id === "pollinations") ??
@@ -181,8 +193,16 @@ function Studio() {
   const spec = models.find((m) => m.model === model) ?? models[0];
   const size = spec.sizes.includes(resolution) ? resolution : spec.sizes[0];
   const reference = assets.find(
-    (a) => a.synthetic && a.id === selected?.avatarBlobId,
+    (a) => a.synthetic && a.kind === "image" && a.id === selected?.avatarBlobId,
   );
+  const canRestyle = assets.some((a) => a.synthetic && a.kind === "image");
+  const hordeAdultAvailable =
+    s.spicyMode &&
+    !photo &&
+    !video &&
+    !reference &&
+    !morph &&
+    provider?.id.startsWith("horde");
   async function collectJob(j: Job, watch = false) {
     const account =
       [...routes, comfy].find((r) => r.id === j.providerId) ??
@@ -224,27 +244,80 @@ function Studio() {
         <h2 className="brand-title">
           <img src={import.meta.env.BASE_URL + "icons/icon-192.png"} alt="" />
           <span>
-            <span className="gold">Anaaar</span> Akhroot
+            <span className="gold">Anaraan</span> Akhroot <em>Studio</em>
           </span>
         </h2>
         <small>SPICY {s.spicyMode ? "ON" : "OFF"}</small>
       </header>
-      <h1>{tab}</h1>
+      {tab !== "Generate" ? (
+        <h1>{tab}</h1>
+      ) : (
+        <div className="studio-heading">
+          <h1>Create</h1>
+          <span>
+            {managed || s.zeroCost !== false ? "$0 mode" : "BYOK enabled"}
+          </span>
+        </div>
+      )}
       {status && <p role="status">{status}</p>}
       {tab === "Generate" && (
         <section>
-          <Capacity />
-          <button
-            type="button"
-            className="primary"
-            disabled={busy}
-            onClick={() => {
-              open("Templates");
-              say("");
+          <WorkflowPicker
+            busy={busy}
+            active={
+              local || output !== "image"
+                ? undefined
+                : video
+                  ? "video"
+                  : photo
+                    ? "photo"
+                    : "text"
+            }
+            onPick={(task) => {
+              if (task === "enhance") {
+                enhance(file);
+                open("Enhance");
+                say("");
+                window.scrollTo(0, 0);
+                return;
+              }
+              draft(prompt, task === "video");
+              if (task === "photo") {
+                photoMode(true);
+                choose(photoOptions[0]?.id ?? "");
+              }
+              if (task === "text" && photo) choose("");
+              if (task === "video") choose(localMotion.id);
             }}
-          >
-            Creative templates · Edit & morph
-          </button>
+          />
+          <div className="tool-links">
+            <button
+              disabled={busy}
+              aria-pressed={output !== "image" && !local}
+              onClick={() => {
+                draft(prompt, false);
+                outputMode("clip");
+              }}
+            >
+              Text → Video
+            </button>
+            <button
+              disabled={busy}
+              aria-pressed={local}
+              onClick={() => {
+                draft(prompt, false);
+                showLocal(true);
+              }}
+            >
+              Remix · $0
+            </button>
+            {!photo && !video && (
+              <button disabled={busy} onClick={() => picker.current?.click()}>
+                + Add file
+              </button>
+            )}
+          </div>
+          <Capacity />
           {jobs
             .filter((j) => j.pending && allowed(j.providerId))
             .map((j) => (
@@ -294,23 +367,42 @@ function Studio() {
                 return say("Choose a picture or video.");
               bump((v) => v + 1);
               attach(selected);
+              editFile("");
+              if (!video) photoMode(true);
+              showLocal(false);
+              outputMode("image");
               say("");
               agree(false);
             }}
           />
-          <button
-            className="primary"
-            disabled={busy}
-            onClick={() => picker.current?.click()}
-          >
-            {file ? "Change file" : "+ Add File · Picture or video"}
-          </button>
+          {(photo || video) && (
+            <button
+              className="file-button"
+              disabled={busy}
+              onClick={() => picker.current?.click()}
+            >
+              {file
+                ? "Change file"
+                : video
+                  ? "+ Add file · Animate on device"
+                  : photo
+                    ? "+ Add file · Edit on device"
+                    : "+ Add file · Picture or video"}
+            </button>
+          )}
           {file ? (
             <FileStudio
               key={revision}
               file={file}
-              prompt={prompt}
-              write={write}
+              initialTarget={
+                video
+                  ? "video"
+                  : photo && !file.type.startsWith("video/")
+                    ? "image"
+                    : undefined
+              }
+              prompt={filePrompt}
+              write={editFile}
               work={work}
               busy={busy}
               report={say}
@@ -327,39 +419,43 @@ function Studio() {
             />
           ) : (
             <>
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  aria-pressed={!local && output !== "image"}
-                  onClick={() => {
-                    draft(prompt, false);
-                    outputMode("clip");
-                  }}
-                >
-                  Text → Video
-                </button>
-                <button
-                  aria-pressed={!local && !video && output === "image"}
-                  onClick={() => draft(prompt, false)}
-                >
-                  Image
-                </button>
-                <button
-                  aria-pressed={!local && video}
-                  onClick={() => draft(prompt, true)}
-                >
-                  Photo → Video
-                </button>
-                <button
-                  aria-pressed={local}
-                  onClick={() => {
-                    showLocal(true);
-                    say("");
-                  }}
-                >
-                  Remix · $0
-                </button>
-              </div>
-              {local ? (
+              {photo && (
+                <article className="photo-help">
+                  <h2>Restyle a photo</h2>
+                  <p>
+                    Add a file for private lighting and color edits.{" "}
+                    {managed
+                      ? "Use Templates for local morphing."
+                      : canRestyle
+                        ? "For AI edits, choose a synthetic Gallery image below. ComfyUI needs a local installation."
+                        : "Generate a synthetic image first to enable AI restyling."}
+                  </p>
+                  {!managed && !canRestyle && (
+                    <button
+                      disabled={busy}
+                      onClick={() => {
+                        draft(prompt, false);
+                        choose("");
+                      }}
+                    >
+                      Create a source photo
+                    </button>
+                  )}
+                  {!managed && !saved.some((p) => p.id === "horde") && (
+                    <button
+                      disabled={busy}
+                      onClick={() => {
+                        setupMode("horde");
+                        open("Settings");
+                        window.scrollTo(0, 0);
+                      }}
+                    >
+                      Connect free AI Horde key
+                    </button>
+                  )}
+                </article>
+              )}
+              {photo && (managed || !canRestyle) ? null : local ? (
                 <Remix
                   initial={source}
                   done={() => {
@@ -371,7 +467,8 @@ function Studio() {
                 <form
                   onSubmit={async (e) => {
                     e.preventDefault();
-                    if (!provider || busy) return;
+                    if (!provider || busy || (photo && !morph && !reference))
+                      return;
                     work(true);
                     say("Generating… Keep this window open.");
                     try {
@@ -405,6 +502,7 @@ function Studio() {
                           say,
                           undefined,
                           {
+                            adultQueue: !!hordeAdultAvailable && adultQueue,
                             strength,
                             model: spec.model,
                             seed: (base + i) % 2147483648,
@@ -516,7 +614,7 @@ function Studio() {
                       </p>
                     </>
                   )}
-                  {!offline && (
+                  {!offline && chars.list.length > 0 && (
                     <>
                       {" "}
                       <label>
@@ -528,6 +626,7 @@ function Studio() {
                               (a) => a.id === e.target.value,
                             );
                             setMorph("");
+                            adultMode(false);
                             character(e.target.value);
                             fix(String(c?.seed ?? ""));
                             apply(c?.stylePreset ?? "");
@@ -578,7 +677,7 @@ function Studio() {
                         : "Your prompt"}
                     <textarea
                       required={!offline}
-                      rows={5}
+                      rows={3}
                       placeholder={
                         offline
                           ? "Text to display on the clip"
@@ -601,6 +700,7 @@ function Studio() {
                       <select
                         value={provider.id}
                         onChange={(e) => {
+                          adultMode(false);
                           choose(e.target.value);
                           agree(false);
                         }}
@@ -662,14 +762,34 @@ function Studio() {
                   {provider?.id.startsWith("horde") && (
                     <>
                       <p>
-                        Free volunteer queue · {size} × {size} · Standard
-                        content only. Waits may exceed an hour. Never include
-                        private details.{" "}
+                        {size} × {size} · Volunteer processing can take over an
+                        hour. Leave private details out of prompts.{" "}
                         {provider.id === "horde-guest"
                           ? "Guest images can be shared for dataset use."
                           : ""}
                       </p>
-                      <label key={provider.id}>
+                      {hordeAdultAvailable && (
+                        <label>
+                          Queue
+                          <select
+                            aria-label="Queue"
+                            value={adultQueue ? "adult" : "standard"}
+                            onChange={(e) => {
+                              adultMode(e.target.value === "adult");
+                              agree(false);
+                            }}
+                          >
+                            <option value="standard">
+                              Standard · filtered
+                            </option>
+                            <option value="adult">
+                              Fictional adults · text only
+                            </option>
+                          </select>
+                        </label>
+                      )}
+                      <QueueStatus />
+                      <label key={provider.id + String(adultQueue)}>
                         <input type="checkbox" required /> I accept{" "}
                         <a href={guest.tosUrl} target="_blank" rel="noreferrer">
                           AI Horde terms
@@ -698,6 +818,7 @@ function Studio() {
                           <select
                             value={morph}
                             onChange={(e) => {
+                              adultMode(false);
                               setMorph(e.target.value);
                               agree(false);
                             }}
@@ -746,7 +867,10 @@ function Studio() {
                         </select>
                       </label>
                       <p>
-                        {spec.safe} · {spec.cost} per request × {batch}
+                        {hordeAdultAvailable && adultQueue
+                          ? "Fictional adults · provider rules apply"
+                          : spec.safe}{" "}
+                        · {spec.cost} per request × {batch}
                       </p>
                       <details>
                         <summary>Style, seed & variants</summary>
@@ -848,9 +972,6 @@ function Studio() {
                       checked={consent}
                       onChange={(e) => agree(e.target.checked)}
                     />
-                    {video
-                      ? " This is me or a consenting adult / AI-generated. "
-                      : ""}
                     All subjects are fictional or synthetic consenting adults.
                     No real person is depicted. My model permits this request.
                   </label>
@@ -873,6 +994,7 @@ function Studio() {
                       !provider ||
                       busy ||
                       (!offline && !prompt.trim()) ||
+                      (photo && !morph && !reference) ||
                       (video && !source)
                     }
                   >
@@ -886,7 +1008,9 @@ function Studio() {
                             ? "Create animated clip"
                             : output === "ai-video"
                               ? "Generate paid video"
-                              : "Generate image"}
+                              : photo
+                                ? "Restyle photo"
+                                : "Generate image"}
                   </button>
                 </form>
               )}
@@ -954,6 +1078,7 @@ function Studio() {
               onChange={async (e) => {
                 agree(false);
                 choose("");
+                setupMode(e.target.checked ? "horde" : "venice");
                 await saveSettings({ zeroCost: e.target.checked });
                 await s.load();
                 outputMode("image");
@@ -961,7 +1086,11 @@ function Studio() {
             />{" "}
             Zero-cost mode
           </label>
-          <p>Paid APIs and AI video require disabling Zero-cost mode.</p>
+          <p>
+            {managed
+              ? "Studio membership covers hosted generation."
+              : "Zero-cost mode excludes billed APIs. Local editing and animation need no API key."}
+          </p>
           <details>
             <summary>Characters</summary>
             <Chat vaultOnly route={() => {}} />
@@ -989,6 +1118,7 @@ function Studio() {
               checked={s.spicyMode}
               disabled={busy}
               onChange={(e) => {
+                adultMode(false);
                 agree(false);
                 void s.setSpicyMode(e.target.checked);
               }}
@@ -999,8 +1129,8 @@ function Studio() {
             <>
               {" "}
               <p>
-                AI Horde guest access is included. Choose a personal key for
-                synthetic references and higher queue priority.
+                Guest generation is ready. Add your own free AI Horde key to
+                restyle synthetic photos and improve queue priority.
               </p>
               <button onClick={() => setupMode("horde")}>
                 Add free AI Horde key
@@ -1070,7 +1200,8 @@ function Studio() {
             disabled={busy}
             aria-pressed={tab === name}
             onClick={() => {
-              if (name === "Settings") setupMode("venice");
+              if (name === "Settings")
+                setupMode(s.zeroCost === false ? "venice" : "horde");
               open(name);
               window.scrollTo(0, 0);
             }}

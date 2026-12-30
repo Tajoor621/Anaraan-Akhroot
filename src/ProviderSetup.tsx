@@ -16,8 +16,8 @@ export default function ProviderSetup({
 }) {
   const [id, select] = useState(start);
   const [notice, notify] = useState("");
-  const locked =
-    useSettings((s) => s.zeroCost !== false) && id === "pollinations";
+  const zero = useSettings((s) => s.zeroCost !== false);
+  const locked = zero && id !== "horde";
   const provider = getProvider(id)!;
   const { providers, refresh } = useLibrary();
   const key = useSettings((s) => s.sessionKey)!;
@@ -74,6 +74,7 @@ export default function ProviderSetup({
           {listProviders()
             .filter(
               (p) =>
+                (!zero || p.id === "horde") &&
                 p.id !== "comfy" &&
                 !p.id.startsWith("studio-") &&
                 p.id !== "horde-guest" &&
@@ -130,8 +131,11 @@ export default function ProviderSetup({
           />
         )}
         <p>
-          Requests go directly to {provider.label} and may cost credits. Free
-          plans often prohibit adult content. Paid plans may also restrict it.
+          {id === "horde"
+            ? "Your personal key is encrypted on this device. Queue availability varies."
+            : "Requests go directly to " +
+              provider.label +
+              " and may cost credits. Check the plan and model rules."}
         </p>
         <a href={provider.tosUrl} target="_blank" rel="noreferrer">
           Read {provider.label} terms ↗

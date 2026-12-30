@@ -121,6 +121,7 @@ export function catalog(id: string, video: boolean, spicy: boolean): Choice[] {
   ];
 }
 export type GenerationOptions = {
+  adultQueue?: boolean;
   strength?: number;
   model: string;
   seed: number;

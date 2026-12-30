@@ -7,7 +7,7 @@ import { useSettings } from "./stores/settings";
 export async function wipe() {
   if (
     !confirm(
-      "Permanently delete all Anaaar Akhroot data, keys, media and audit history on this device?",
+      "Permanently delete all Anaraan Akhroot Studio data, keys, media and audit history on this device?",
     )
   )
     return;
@@ -37,7 +37,7 @@ export default function AgeGate() {
         alt=""
       />
       <h1>
-        <span className="gold">Anaaar</span> Akhroot
+        <span className="gold">Anaraan</span> Akhroot Studio
       </h1>
       <p>Private studio · Image & motion</p>
       <form

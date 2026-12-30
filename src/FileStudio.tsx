@@ -19,6 +19,7 @@ function lighting(text: string, spicy: boolean): Look | undefined {
 
 export default function FileStudio({
   file,
+  initialTarget,
   prompt,
   write,
   done,
@@ -28,6 +29,7 @@ export default function FileStudio({
   report,
 }: {
   file: File;
+  initialTarget?: "image" | "video";
   prompt: string;
   write: (t: string) => void;
   done: () => void;
@@ -39,7 +41,9 @@ export default function FileStudio({
   const { refresh } = useLibrary();
   const { spicyMode } = useSettings();
   const video = file.type.startsWith("video/");
-  const [target, set] = useState(video ? "video" : "image");
+  const [target, set] = useState<string>(
+    initialTarget ?? (video ? "video" : "image"),
+  );
   const [consent, agree] = useState(false);
   const look = lighting(prompt, spicyMode);
   const comic = /comic|manga/i.test(prompt);
@@ -151,11 +155,7 @@ export default function FileStudio({
           <textarea
             required
             rows={3}
-            placeholder={
-              target === "ai"
-                ? "Describe how to change the picture"
-                : "Try warm sunset or cool moonlight"
-            }
+            placeholder={"Try warm sunset or cool moonlight"}
             value={prompt}
             onChange={(e) => {
               write(e.target.value);

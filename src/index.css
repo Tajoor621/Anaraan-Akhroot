@@ -295,3 +295,148 @@ nav button {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+/* Mobile studio */
+.brand-title {
+  font-size: clamp(16px, 4.9vw, 20px);
+  line-height: 1.1;
+  gap: 9px;
+}
+.brand-title em {
+  display: block;
+  font-size: 10px;
+  font-style: normal;
+  text-transform: uppercase;
+  letter-spacing: 0.23em;
+  color: #aaa8a3;
+  margin-top: 5px;
+}
+.studio-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.studio-heading h1 {
+  font-size: 27px;
+  margin: 18px 0 14px;
+}
+.studio-heading span {
+  color: #d1dbce;
+  font-size: 12px;
+}
+.studio-heading span:before {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #97c3a0;
+  margin-right: 7px;
+}
+.studio-heading ~ section {
+  gap: 12px;
+}
+.workflows {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.workflows button {
+  display: grid;
+  text-align: left;
+  justify-items: start;
+  padding: 13px 14px;
+  gap: 2px;
+  background: linear-gradient(135deg, #1e1e21, #141416);
+  border: 1px solid #303035;
+  border-radius: 18px;
+  line-height: 1.35;
+  position: relative;
+  font-size: clamp(13px, 3.9vw, 16px);
+}
+.workflows button svg {
+  color: #d8b576;
+  margin-bottom: 9px;
+}
+.workflows button span:last-child {
+  font-size: 12px;
+  font-weight: 400;
+  color: #b4b4bd;
+}
+.workflows button[aria-pressed="true"] {
+  background: linear-gradient(125deg, #3e301d, #211c15);
+  border-color: #b89555;
+  color: #ffe6b4;
+}
+.workflows button[aria-pressed="true"]:after {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #e6c07c;
+  position: absolute;
+  right: 15px;
+  top: 17px;
+}
+.tool-links,
+.queue-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.tool-links button,
+.queue-status button {
+  font-size: 12px;
+  min-height: 42px;
+  padding: 6px 3px;
+  color: #ddd9d2;
+  background: #17171a;
+  border-radius: 12px;
+}
+.tool-links button[aria-pressed="true"] {
+  color: #f0d299;
+  background: #362c1a;
+}
+.queue-status button {
+  flex: none;
+  padding-inline: 12px;
+  color: #eac882;
+}
+.queue-status p {
+  font-size: 12px;
+}
+.file-button {
+  border: 1px dashed #766241;
+  background: #191712;
+  color: #e3c184;
+}
+.studio-heading ~ section > details {
+  font-size: 13px;
+  padding: 0 4px;
+}
+.studio-heading ~ section > details summary {
+  cursor: pointer;
+  color: #bdbbc2;
+  line-height: 2.2;
+}
+.photo-help {
+  padding: 16px;
+  gap: 10px;
+}
+nav {
+  z-index: 10;
+}
+.gate h1 {
+  font-size: clamp(23px, 6.9vw, 32px);
+}
+@media (max-width: 360px) {
+  main {
+    padding-inline: 12px;
+  }
+  .workflows button {
+    padding: 12px;
+  }
+  .tool-links button {
+    font-size: 11px;
+  }
+}

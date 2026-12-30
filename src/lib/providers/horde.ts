@@ -2,7 +2,7 @@ import { REPOSITORY } from "../../config";
 import type { GenerationProvider, JobStatus } from "./types";
 import { dataURL } from "./remote";
 const base = "https://aihorde.net/api/v2/generate/";
-const agent = `Anaaar Akhroot:1.0:github.com/${REPOSITORY}`;
+const agent = `Anaraan Akhroot Studio:1.0:github.com/${REPOSITORY}`;
 
 async function request(path: string, body?: object, key?: string) {
   const response = await fetch(base + path, {
@@ -37,7 +37,7 @@ export function horde(personal: boolean): GenerationProvider {
     id: personal ? "horde" : "horde-guest",
     label: personal ? "AI Horde · Free personal key" : "AI Horde · $0 guest",
     capabilities: personal ? ["t2i", "i2i"] : ["t2i"],
-    adultAllowed: false,
+    adultAllowed: "model-dependent",
     tosUrl: "https://aihorde.net/terms",
     async submit(req, key) {
       if (personal && (!key || key === "0000000000"))
@@ -45,14 +45,19 @@ export function horde(personal: boolean): GenerationProvider {
       if (!personal && req.refImageBlob)
         throw Error("Guest mode does not accept uploads.");
       const source = req.refImageBlob;
+      const adult =
+        req.params?.adultQueue === true &&
+        req.spicy &&
+        !source &&
+        req.capability === "t2i";
       const result = await request(
         "async",
         {
           prompt:
             req.prompt +
             (req.negativePrompt ? " ### " + req.negativePrompt : ""),
-          nsfw: false,
-          censor_nsfw: true,
+          nsfw: adult,
+          censor_nsfw: !adult,
           shared: !personal,
           trusted_workers: true,
           r2: true,

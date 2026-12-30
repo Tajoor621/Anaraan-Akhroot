@@ -18,8 +18,8 @@ export default defineConfig({
       registerType: "autoUpdate",
       includeAssets: ["icons/*.png", "offline.html"],
       manifest: {
-        name: "Anaaar Akhroot",
-        short_name: "Anaaar Akhroot",
+        name: "Anaraan Akhroot Studio",
+        short_name: "Anaraan Akhroot",
         description:
           "Private adult studio, image & video generation for mobile",
         theme_color: "#C6A15B",

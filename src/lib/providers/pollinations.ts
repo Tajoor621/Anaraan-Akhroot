@@ -39,7 +39,7 @@ export const pollinationsProvider: GenerationProvider = {
     });
     if (response.status === 403)
       throw Error(
-        "Classic requires verification. Tap Connect Pollinations · API key to authorize your account.",
+        "Classic requires verification. Choose AI Horde guest for a no-key request.",
       );
     if ([429, 503].includes(response.status))
       throw Error(

@@ -197,7 +197,10 @@ export async function generate(
             height: opts?.size,
             negativePrompt: opts?.negative,
             motionStrength: opts?.strength,
-            params: { model: opts?.model },
+            params: {
+              model: opts?.model,
+              adultQueue: opts?.adultQueue === true && !source && spicy,
+            },
           },
           token,
         );
