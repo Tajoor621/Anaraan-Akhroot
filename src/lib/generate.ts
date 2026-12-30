@@ -1,8 +1,9 @@
+import { encodeWebP } from "./film";
 import { managed } from "./studio";
 import { freeProvider, maySend } from "./policy";
 import { useSettings } from "../stores/settings";
 import type { GenerationOptions } from "./catalog";
-import { remix } from "./remix";
+import { defaultClip, remix } from "./remix";
 import {
   countUsage,
   verified,
@@ -97,10 +98,19 @@ export async function generate(
     throw Error("Confirm adulthood and consent before generating.");
   }
   if (!resume) await logAudit(task, provider.id, "allowed");
+  const animation =
+    resume?.pending?.animation ?? opts?.animation ?? defaultClip;
   if (offline && source) {
     const extend = source.type.startsWith("video/");
     const still = extend ? await lastFrame(source) : source;
-    const clip = await remix(still, "Live photo", spicy, prompt, 720);
+    const clip = await remix(
+      still,
+      "Live photo",
+      spicy,
+      prompt,
+      animation.width,
+      animation,
+    );
     const blob = extend ? await stitch(source, clip) : clip;
     await (
       await getDB()
@@ -137,7 +147,7 @@ export async function generate(
   let refImageBlob = extend ? await lastFrame(source!) : source;
   if (refImageBlob && !/^image\/(jpeg|png|webp)$/.test(refImageBlob.type))
     throw Error("Choose JPEG, PNG or WebP");
-  if (refImageBlob && capability === "i2i") {
+  if (!resume && refImageBlob && capability === "i2i") {
     const img = await createImageBitmap(refImageBlob),
       c = document.createElement("canvas");
     c.width = c.height = opts?.size ?? 512;
@@ -155,15 +165,19 @@ export async function generate(
     );
     img.close();
     const format = provider.id === "comfy" ? "image/png" : "image/webp";
-    refImageBlob = await new Promise<Blob>((res, rej) =>
+    const encoded = await new Promise<Blob>((res, rej) =>
       c.toBlob(
         (b) =>
-          b?.type === format
+          b?.type === format ||
+          (format === "image/webp" && b?.type === "image/png")
             ? res(b)
             : rej(Error("Reference encoding unavailable")),
         format,
       ),
     );
+    c.width = c.height = 0;
+    refImageBlob =
+      encoded.type === format ? encoded : await encodeWebP(encoded);
   }
   const free =
     studio ||
@@ -235,6 +249,7 @@ export async function generate(
           prompt,
           spicy,
           clip: output === "clip",
+          animation: output === "clip" ? animation : undefined,
           output,
           model: opts?.model ?? capability,
           seed: opts?.seed,
@@ -256,7 +271,7 @@ export async function generate(
           await db.put("jobs", {
             ...job,
             state: "failed",
-            error: "Provider failed",
+            error: result.error || "Provider failed",
           });
           await useLibrary.getState().refreshJobs();
         }
@@ -337,7 +352,14 @@ export async function generate(
       await countUsage(result.provider ?? provider.id);
       if (output === "clip" && !source) {
         try {
-          const video = await remix(blob, "Live photo", spicy, "", 720);
+          const video = await remix(
+            blob,
+            "Live photo",
+            spicy,
+            "",
+            animation.width,
+            animation,
+          );
           await save(video, ["Live photo", "Local animation"]);
         } catch {
           throw Error(
@@ -371,7 +393,11 @@ async function retryPoll<T>(call: () => Promise<T>) {
     } catch (error) {
       if (
         attempt >= 3 ||
-        !(error instanceof TypeError || /429|50[0234]/.test(String(error)))
+        !(
+          error instanceof TypeError ||
+          (error instanceof DOMException && error.name === "TimeoutError") ||
+          /429|50[0234]/.test(String(error))
+        )
       )
         throw error;
       await wait(1500 * 2 ** attempt);

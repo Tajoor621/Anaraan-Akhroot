@@ -1,3 +1,5 @@
+import ClipControls from "./ClipControls";
+import { defaultClip } from "./lib/remix";
 import EngineCheck from "./EngineCheck";
 import { wan } from "./lib/providers/wan";
 import WorkflowPicker from "./WorkflowPicker";
@@ -19,7 +21,7 @@ import { guest } from "./lib/providers/horde";
 import { finishConnection } from "./lib/connect";
 import { pollinationsProvider } from "./lib/providers/pollinations";
 import Remix from "./Remix";
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useEffectEvent, useState, useRef } from "react";
 import AgeGate, { wipe } from "./AgeGate";
 import ProviderSetup from "./ProviderSetup";
 import { useSettings } from "./stores/settings";
@@ -86,6 +88,7 @@ function Studio() {
       ? routes.some((r) => r.id === id)
       : s.zeroCost === false || freeProvider(id);
   const [output, outputMode] = useState<"image" | "clip" | "ai-video">("image");
+  const [animation, setAnimation] = useState(defaultClip);
   const [seconds, setSeconds] = useState(2);
   const [strength, setStrength] = useState(0.5);
   const [photo, photoMode] = useState(false);
@@ -209,14 +212,43 @@ function Studio() {
     !reference &&
     !morph &&
     provider?.id.startsWith("horde");
+  const [autoJob, autoSave] = useState("");
+  const checkSaved = useEffectEvent(() => {
+    if (!navigator.onLine || document.hidden || busy || tab !== "Generate")
+      return;
+    const job = jobs.find(
+      (j) =>
+        j.id === autoJob &&
+        !!j.pending &&
+        j.state !== "failed" &&
+        freeProvider(j.providerId) &&
+        allowed(j.providerId),
+    );
+    if (!job) return autoSave("");
+    void collectJob(job);
+  });
+  useEffect(() => {
+    if (!autoJob || busy || tab !== "Generate") return;
+    const timer = window.setInterval(() => checkSaved(), 15000);
+    const resume = () => {
+      if (!document.hidden) checkSaved();
+    };
+    document.addEventListener("visibilitychange", resume);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", resume);
+    };
+  }, [autoJob, busy, tab]);
   async function collectJob(j: Job, watch = false) {
     const account =
       [...routes, comfy, wan].find((r) => r.id === j.providerId) ??
       (j.providerId === guest.id
         ? guest
         : providers.find((p) => p.id === j.providerId));
-    if (!account || !j.pending)
+    if (!account || !j.pending) {
+      autoSave("");
       return say("Reconnect the provider key in Settings.");
+    }
     work(true);
     say(watch ? "Watching queue for up to two minutes…" : "Checking queue…");
     try {
@@ -236,9 +268,11 @@ function Studio() {
       );
       if (resumed === "queued")
         return say("Still queued. Your job is saved; check again later.");
+      autoSave("");
       say("Saved to Gallery");
       open("Gallery");
     } catch (err) {
+      autoSave("");
       say((err as Error).message);
     } finally {
       work(false);
@@ -332,6 +366,23 @@ function Studio() {
                   {j.state} · {j.providerId} · {j.pending!.prompt.slice(0, 60)}
                 </strong>
                 <p>{j.error ?? "Request sent."} Queue saved on this device.</p>
+                {freeProvider(j.providerId) && j.state !== "failed" && (
+                  <button
+                    disabled={busy}
+                    aria-pressed={autoJob === j.id}
+                    onClick={() => autoSave(autoJob === j.id ? "" : j.id)}
+                  >
+                    {autoJob === j.id
+                      ? "Stop auto-save"
+                      : "Auto-save when ready"}
+                  </button>
+                )}
+                {autoJob === j.id && (
+                  <p>
+                    Checking every 15 seconds while Generate is open. Keep this
+                    tab visible.
+                  </p>
+                )}
                 <button disabled={busy} onClick={() => void collectJob(j)}>
                   Check & save result
                 </button>
@@ -508,6 +559,7 @@ function Studio() {
                           say,
                           undefined,
                           {
+                            animation,
                             adultQueue: !!hordeAdultAvailable && adultQueue,
                             durationSec: gpuVideo ? seconds : undefined,
                             strength,
@@ -517,8 +569,19 @@ function Studio() {
                             negative: spec.negative ? negative : "",
                             style,
                           },
+                          provider.id === guest.id && batch > 1,
                         );
-                        if (state === "queued") pending++;
+                        if (state === "queued") {
+                          pending++;
+                          if (provider.id === guest.id && i + 1 < batch) {
+                            say(
+                              "Guest slot busy. Variant " +
+                                (i + 1) +
+                                " is saved in the queue. Remaining variants were not submitted.",
+                            );
+                            return;
+                          }
+                        }
                       }
                       if (selected && !offline)
                         await chars.update(selected.id, {
@@ -587,8 +650,8 @@ function Studio() {
                       {output === "clip" ? (
                         <p>
                           Generate one image, then animate it locally with a
-                          four-second zoom and lights. AI Horde guest needs no
-                          personal key. Both files save to Gallery.
+                          camera effect. AI Horde guest needs no personal key.
+                          Both files save to Gallery.
                         </p>
                       ) : (
                         <p>
@@ -627,10 +690,19 @@ function Studio() {
                         Only in-app synthetic sources. Use Add File for
                         non-sexual local edits.{" "}
                         {offline
-                          ? "Record a silent 4-second zoom on device or extend a clip from its last frame. This effect uses no AI or credits."
+                          ? "Record silent motion on device or extend a clip from its last frame. This effect uses no AI or credits."
                           : ""}
                       </p>
                     </>
+                  )}
+                  {(offline || output === "clip") && (
+                    <ClipControls
+                      value={animation}
+                      change={(next) => {
+                        setAnimation(next);
+                        agree(false);
+                      }}
+                    />
                   )}
                   {!offline && chars.list.length > 0 && (
                     <>
@@ -807,7 +879,13 @@ function Studio() {
                           </select>
                         </label>
                       )}
-                      <QueueStatus />
+                      <QueueStatus
+                        models={models.map((m) => m.model)}
+                        select={(name) => {
+                          pickModel(name);
+                          agree(false);
+                        }}
+                      />
                       <label key={provider.id + String(adultQueue)}>
                         <input type="checkbox" required /> I accept{" "}
                         <a href={guest.tosUrl} target="_blank" rel="noreferrer">

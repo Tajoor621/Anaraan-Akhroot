@@ -49,7 +49,12 @@ const { chromium } = require("playwright"),
     await p.reload();
     await pass();
     await btn("Unlock");
-    await btn("Check & save result");
+    await btn("Auto-save when ready");
+    await btn("Stop auto-save");
+    await btn("Auto-save when ready");
+    await p.evaluate(() =>
+      document.dispatchEvent(new Event("visibilitychange")),
+    );
     await p.locator("article img").first().waitFor();
     await btn("Generate");
     await p.getByText("Today’s free capacity", { exact: false }).click();
@@ -91,6 +96,12 @@ const { chromium } = require("playwright"),
       await p
         .locator("form select")
         .selectOption(kind === "picture" ? "image" : "video");
+      if (kind === "video" && file === picture) {
+        await p.getByText(/Local animation ·/).click();
+        await p.getByLabel("Camera motion").selectOption("pan");
+        await p.getByLabel("Recording size").selectOption("540");
+        await p.getByLabel("Recording length").selectOption("2");
+      }
       await p.locator("textarea:visible").fill("warm sunset");
       await p.locator("form input[type=checkbox]").check();
       await btn("Generate " + kind);
@@ -118,6 +129,32 @@ const { chromium } = require("playwright"),
     await p.getByLabel("Add picture or video").setInputFiles(picture);
     assert.equal(await p.locator("option[value=ai]").count(), 0);
     assert.equal(calls.length, 2);
+    await btn("Photo to photo");
+    await p.evaluate(() => {
+      const original = HTMLCanvasElement.prototype.toBlob;
+      HTMLCanvasElement.prototype.toBlob = function (cb, type, quality) {
+        original.call(
+          this,
+          cb,
+          type === "image/webp" ? "image/png" : type,
+          quality,
+        );
+      };
+    });
+    await p.getByLabel(/Synthetic reference/).selectOption({ index: 1 });
+    await p.locator("textarea:visible").fill("mountain sunset");
+    for (const box of await p.locator("form input[type=checkbox]").all())
+      await box.check();
+    await btn("Restyle photo");
+    await p.locator("article img").first().waitFor({ timeout: 45000 });
+    assert.equal(calls.length, 3);
+    const payload = calls[2].postDataJSON();
+    assert.equal(payload.source_processing, "img2img");
+    assert.equal(
+      Buffer.from(payload.source_image, "base64").toString("ascii", 8, 12),
+      "WEBP",
+    );
+    console.log("Synthetic WebP fallback passed");
     console.log("Guest queue recovery and upload isolation passed");
   } finally {
     await b.close();

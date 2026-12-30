@@ -13,6 +13,13 @@ const { chromium } = require("playwright"),
     const btn = (name) => p.getByRole("button", { name, exact: true }).click();
     const submissions = [];
     await p.route("https://aihorde.net/**", (r) => {
+      if (r.request().url().includes("status/models"))
+        return r.fulfill({
+          json: [
+            { name: "Deliberate", count: 2, eta: 60 },
+            { name: "Lyriel", count: 0, eta: 1 },
+          ],
+        });
       if (r.request().url().includes("performance"))
         return r.fulfill({ json: { queued_requests: 12, worker_count: 8 } });
       if (r.request().method() === "POST") {
@@ -39,6 +46,8 @@ const { chromium } = require("playwright"),
     }
     await btn("Check live queue");
     await p.getByText(/12 queued/).waitFor();
+    await p.getByText("Available models · 1").click();
+    await btn("Deliberate · 2 online · ~1 min");
     await btn("Photo to photo");
     await p.getByText("Create a source photo").waitFor();
     await p
@@ -69,6 +78,7 @@ const { chromium } = require("playwright"),
     await p.getByText(/Queued in AI Horde/).waitFor();
     assert.equal(submissions.length, 1);
     assert.equal(submissions[0].nsfw, true);
+    assert.deepEqual(submissions[0].models, ["Deliberate"]);
     assert.equal(submissions[0].source_image, undefined);
     await btn("Settings");
     const provider = p.getByLabel("Provider", { exact: true });

@@ -17,6 +17,54 @@ export type Film = {
   fps60: boolean;
   stabilize: boolean;
 };
+async function withCodec(task: (ff: FFmpeg) => Promise<Blob>) {
+  const ff = new FFmpeg();
+  const base = new URL(import.meta.env.BASE_URL + "runtime/", location.origin);
+  const parts = await Promise.all(
+    [0, 1].map(async (n) => {
+      const res = await fetch(base + "part" + n + ".bin");
+      if (!res.ok) throw Error("Reconnect to install the local media codec.");
+      return res.arrayBuffer();
+    }),
+  );
+  const wasmURL = URL.createObjectURL(
+    new Blob(parts, { type: "application/wasm" }),
+  );
+  try {
+    await ff.load({ coreURL: base + "ffmpeg-core.js", wasmURL });
+    return await task(ff);
+  } finally {
+    ff.terminate();
+    URL.revokeObjectURL(wasmURL);
+  }
+}
+
+// Safari can silently return PNG when canvas WebP export is unsupported.
+export function encodeWebP(png: Blob) {
+  return withCodec(async (ff) => {
+    await ff.writeFile("in.png", new Uint8Array(await png.arrayBuffer()));
+    const status = await ff.exec([
+      "-i",
+      "in.png",
+      "-frames:v",
+      "1",
+      "-c:v",
+      "libwebp",
+      "-quality",
+      "92",
+      "ref.webp",
+    ]);
+    if (status)
+      throw Error("Could not convert the synthetic reference to WebP.");
+    const data = await ff.readFile("ref.webp");
+    if (
+      typeof data === "string" ||
+      String.fromCharCode(...data.slice(8, 12)) !== "WEBP"
+    )
+      throw Error("Invalid WebP reference.");
+    return new Blob([new Uint8Array(data)], { type: "image/webp" });
+  });
+}
 async function fallback(
   file: Blob,
   w: number,
@@ -24,18 +72,7 @@ async function fallback(
   o: Film,
   progress: (n: number) => void,
 ) {
-  const ff = new FFmpeg();
-  const base = new URL(import.meta.env.BASE_URL + "runtime/", location.origin);
-  const parts = await Promise.all(
-    [0, 1].map(async (n) =>
-      (await fetch(base + "part" + n + ".bin")).arrayBuffer(),
-    ),
-  );
-  const wasmURL = URL.createObjectURL(
-    new Blob(parts, { type: "application/wasm" }),
-  );
-  try {
-    await ff.load({ coreURL: base + "ffmpeg-core.js", wasmURL });
+  return withCodec(async (ff) => {
     await ff.writeFile("in", new Uint8Array(await file.arrayBuffer()));
     ff.on("progress", (e) => progress(Math.min(0.99, Math.max(0, e.progress))));
     const vf = [
@@ -70,10 +107,7 @@ async function fallback(
       throw Error("Video filter unavailable. Try 1080p without stabilization.");
     const bytes = (await ff.readFile("out.mp4")) as Uint8Array;
     return new Blob([new Uint8Array(bytes)], { type: "video/mp4" });
-  } finally {
-    ff.terminate();
-    URL.revokeObjectURL(wasmURL);
-  }
+  });
 }
 export async function film(file: Blob, o: Film, progress: (n: number) => void) {
   if (file.size > 180 * 1024 * 1024) throw Error("Choose a clip under 180 MB");

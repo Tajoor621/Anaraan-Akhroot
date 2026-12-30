@@ -65,6 +65,7 @@ export interface ProviderKey {
 
 export interface Job {
   pending?: {
+    animation?: import("./remix").ClipOptions;
     seed?: number;
     sourceId?: string;
     prompt: string;

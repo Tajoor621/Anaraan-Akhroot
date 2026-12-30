@@ -1,3 +1,5 @@
+import ClipControls from "./ClipControls";
+import { defaultClip } from "./lib/remix";
 import { useState } from "react";
 import { Media } from "./Gallery";
 import { getDB, logAudit } from "./lib/db";
@@ -53,6 +55,7 @@ export default function FileStudio({
       : target === "image" && /collage/i.test(prompt)
         ? "Fashion collage"
         : undefined;
+  const [animation, setAnimation] = useState(defaultClip);
   const animate = target === "video" && !video;
   return (
     <form
@@ -99,7 +102,8 @@ export default function FileStudio({
                       comic ? "Comic video" : "Live photo",
                       spicyMode,
                       "",
-                      720,
+                      animation.width,
+                      animation,
                     )
                   : effect
                     ? await remix(lit, effect, spicyMode, "", 1080)
@@ -146,10 +150,20 @@ export default function FileStudio({
               {video ? "Last frame" : "Picture"} · $0 local
             </option>
             <option value="video">
-              {video ? "Silent video" : "4-second animation"} · $0 local
+              {video ? "Silent video" : animation.seconds + "-second animation"}{" "}
+              · $0 local
             </option>
           </select>
         </label>
+        {animate && (
+          <ClipControls
+            value={animation}
+            change={(next) => {
+              setAnimation(next);
+              agree(false);
+            }}
+          />
+        )}
         <label>
           Your prompt
           <textarea

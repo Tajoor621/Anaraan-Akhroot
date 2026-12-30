@@ -1,3 +1,13 @@
+export type ClipOptions = {
+  width: number;
+  seconds: number;
+  motion: "pulse" | "push" | "pan" | "lights";
+};
+export const defaultClip: ClipOptions = {
+  width: 720,
+  seconds: 4,
+  motion: "pulse",
+};
 export const effects = [
   "Live photo",
   "Comic video",
@@ -34,6 +44,7 @@ export async function remix(
   spicy: boolean,
   caption: string,
   w: number,
+  clip = defaultClip,
 ) {
   const sticker = effect === "Floral sticker",
     fashion = effect === "Fashion collage",
@@ -133,12 +144,20 @@ export async function remix(
       }
     } else {
       const pulse = (1 - Math.cos(t * Math.PI * 2)) / 2;
-      const zoom = ink
-        ? 1 + 0.13 * [0, 1, 2, 1, 0][Math.floor(t * 4)]
-        : 1 + 0.095 * pulse;
+      const ease = (1 - Math.cos(t * Math.PI)) / 2;
+      const zoom =
+        clip.motion === "lights"
+          ? 1
+          : clip.motion === "push"
+            ? 1 + ease * 0.18
+            : clip.motion === "pan"
+              ? 1.18
+              : ink
+                ? 1 + 0.13 * [0, 1, 2, 1, 0][Math.floor(t * 4)]
+                : 1 + 0.095 * pulse;
       ctx.drawImage(
         photo,
-        360 * (1 - zoom),
+        (clip.motion === "pan" ? 720 * ease : 360) * (1 - zoom),
         640 * (1 - zoom),
         720 * zoom,
         1280 * zoom,
@@ -208,7 +227,7 @@ export async function remix(
           : reject(Error("No video recorded"));
       function draw() {
         if (recorder.state !== "recording") return;
-        const t = (performance.now() - start) / 4000;
+        const t = (performance.now() - start) / (1000 * clip.seconds);
         frame(Math.min(t, 1));
         if (t >= 1) recorder.stop();
         else requestAnimationFrame(draw);

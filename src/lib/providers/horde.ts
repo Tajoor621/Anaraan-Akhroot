@@ -19,7 +19,9 @@ async function request(path: string, body?: object, key?: string) {
   });
   if (!response.ok) {
     if (response.status === 429)
-      throw Error("AI Horde is busy. Wait before requesting another image.");
+      throw Error(
+        "AI Horde is busy (429). Wait before requesting another image.",
+      );
     if (response.status === 401 || response.status === 403)
       throw Error(
         "AI Horde denied this request. Check your key and content rules.",
@@ -87,10 +89,14 @@ export function horde(personal: boolean): GenerationProvider {
     async poll(job): Promise<JobStatus> {
       const id = encodeURIComponent(job);
       const check = await request("check/" + id);
-      if (check.faulted) throw Error("AI Horde could not complete this job.");
+      if (check.faulted)
+        return {
+          state: "failed",
+          error: "AI Horde could not complete this job.",
+        };
       if (!check.done)
         return {
-          state: "queued",
+          state: check.processing > 0 ? "running" : "queued",
           message:
             "AI Horde queue · " +
             (check.queue_position ?? "pending") +
@@ -109,7 +115,7 @@ export function horde(personal: boolean): GenerationProvider {
             m.type === "censorship" || m.value === "csam",
         )
       )
-        throw Error("AI Horde returned no usable image.");
+        return { state: "failed", error: "AI Horde returned no usable image." };
       const assetUrl = String(item.img);
       return {
         state: "done",

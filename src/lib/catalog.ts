@@ -67,7 +67,16 @@ export function catalog(id: string, video: boolean, spicy: boolean): Choice[] {
       ),
     );
   if (id.startsWith("horde"))
-    return ["Juggernaut XL", "Lyriel", "stable_diffusion"].map((m) =>
+    return [
+      "Juggernaut XL",
+      "Lyriel",
+      "stable_diffusion",
+      "Deliberate",
+      "AlbedoBase XL (SDXL)",
+      "AbsoluteReality",
+      "Rev Animated",
+      "SDXL 1.0",
+    ].map((m) =>
       choice(
         m,
         id === "horde-guest" ? [512, 576] : [512, 768],
@@ -132,6 +141,7 @@ export function catalog(id: string, video: boolean, spicy: boolean): Choice[] {
   ];
 }
 export type GenerationOptions = {
+  animation?: import("./remix").ClipOptions;
   durationSec?: number;
   adultQueue?: boolean;
   strength?: number;

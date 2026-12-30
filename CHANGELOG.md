@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Added local WebP conversion for synthetic Horde references on browsers with PNG-only canvas export.
+- Expanded to eight supported Horde model choices, live worker availability, an opt-in foreground queue collector, and sequential guest batches.
+- Added configurable camera paths, size and duration for local still animation. Queued text-to-clip jobs retain these settings across reloads.
+
 - Added native ComfyUI Wan 2.2 text, image and extension workflows in standalone Zero-cost mode. Added model readiness checks, a verified optional model installer and private HTTPS engine support.
 - Added resumable ComfyUI video collection and browser tests for all four GPU workflows using simulated responses.
 
