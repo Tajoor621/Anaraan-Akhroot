@@ -1,6 +1,6 @@
-# Anaaar Akhroot setup
+# Anaraan Akhroot Studio setup
 
-The GitHub Pages deployment is the standalone edition. It does not run Workers. Direct AI Horde guest generation uses standard filtering and anonymous dataset sharing. Encrypted personal keys, local edits, Gallery and Enhance continue to work. A paid key never becomes a free allowance.
+The GitHub Pages deployment is the standalone edition. It does not run Workers. Direct AI Horde guest generation defaults to standard filtering and anonymous dataset sharing. With Spicy on, choose the fictional-adult queue for text-only prompts. This does not override moderation. Encrypted personal keys, local edits, Gallery and Enhance continue to work. A paid key never becomes a free allowance.
 
 ## Private studio for up to four members
 

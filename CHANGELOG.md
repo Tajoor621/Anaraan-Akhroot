@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Renamed the dashboard to Anaraan Akhroot Studio while preserving vault compatibility.
+- Added four task shortcuts, separate upload prompts, local output defaults and a live Horde queue check.
+- Added an opt-in fictional-adult text queue on standalone Horde. Reference jobs stay filtered. Zero-cost key setup shows only the personal Horde option.
+
 - Added offline Photo → Video and Extend for synthetic Gallery assets, including duration recovery for browser recordings.
 - Resolved references by encrypted asset ID across batch updates. Queue polling refreshes job records without reloading all media.
 - Recheck persisted Zero-cost settings before paid calls and guard deployment against stale revisions and competing branch publishes.

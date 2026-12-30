@@ -1,4 +1,4 @@
-# Anaaar Akhroot
+# Anaraan Akhroot Studio
 
 An experimental, installable mobile studio for fictional adult characters, image and video generation, and private on-device enhancement. Built with React 19, TypeScript, Vite, Tailwind, Zustand, idb, WebCrypto and vite-plugin-pwa. The standalone edition needs no application server or operator key. See [SETUP.md](SETUP.md) for the optional Cloudflare Pages studio, invite-only Worker, UTC usage ledger, and Local ComfyUI configuration.
 
@@ -11,6 +11,17 @@ Declare a real date of birth and choose a passphrase of at least 12 characters. 
 [Migration and host transfer](MIGRATION.md) · [Release notes](CHANGELOG.md)
 
 ## Studio
+
+Choose a tool on Generate. The gold highlight shows the active workflow.
+
+| Tool | Included at zero operator cost | Requirements |
+| --- | --- | --- |
+| Text to photo | AI Horde guest queue, live network load check | Online, queue time varies. Guest prompts and results can be shared. |
+| Photo to photo | Local effects for files, AI restyling for synthetic references | AI restyling needs a personal Horde key or local ComfyUI in standalone mode. |
+| Enhance | Tiled on-device photo and video processing | Allow the initial runtime download. |
+| Image to video | Four-second silent motion effect | AI video requires an explicitly enabled funded provider. |
+
+The public app uses **Anaraan Akhroot Studio**. Vault identifiers, backup verification labels and cache migration keys keep their original values for existing installations.
 
 - **Templates** includes 18 original local presets: botanical stickers, pressed flowers, fashion and paper collages, comic halftone, minimalist poster, noir, gold, neon, abstract, clean editor, comic/cinematic/light-leak/botanical motion, two-photo geometric morph, diagonal reveal, and dissolve. Create a patterned illustration from a design title or add your own image; motion templates accept supported local clips. Choose 1:1, 4:5, 9:16 or 16:9, adjust exposure/contrast/saturation, rotate and flip, preview changes, and save a separate PNG or 2–10-second silent WebM/MP4 in the encrypted Gallery. Morphing is a geometric image transition rather than face reconstruction. Prompt-based graphics are procedural, not text-to-image neural generation. The style can be sent to Generate as a text prompt by explicit choice. External AI providers, credits, connectivity and their terms remain necessary for true neural generation. No uploaded image is transmitted from Templates.
 
@@ -27,7 +38,7 @@ Declare a real date of birth and choose a passphrase of at least 12 characters. 
 | Workflow | Operator | User |
 |---|---|---|
 | Device vault, editing, enhancement, download, local recording | $0 | Device compute, storage and bandwidth |
-| AI Horde guest or personal key | $0 | Volunteer queue and kudos. Standalone uses standard filtering. Managed text requests support a fictional adult queue. Guest results may be shared for dataset use |
+| AI Horde guest or personal key | $0 | Volunteer queue and kudos. Standalone defaults to standard filtering. When Spicy is on, text-only requests can explicitly select the fictional-adult queue. Managed text requests support a fictional adult queue. Guest results may be shared for dataset use |
 | Pollinations Classic | $0 | Limited standard access. Verification or capacity restrictions can prevent browser requests |
 | Authenticated Pollinations, Venice, fal.ai, Replicate and AI video | $0 | BYOK or user-authorized account credits. Disabled in Zero-cost mode, which defaults on |
 | Hosting and CI | $0 within published free limits | No subscription required by the app |
