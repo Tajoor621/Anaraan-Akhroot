@@ -1,3 +1,4 @@
+import { composeMP4 } from "./film";
 export const looks = {
   "Natural HD": ["transparent", "transparent"],
   "Velvet dusk": ["#f8206666", "#29092dcd"],
@@ -85,7 +86,18 @@ export async function portrait(
         ),
       );
     if (!canvas.captureStream || !window.MediaRecorder)
-      throw Error("Video export unavailable in this browser.");
+      return await composeMP4(
+        file,
+        await new Promise<Blob>((resolve, reject) =>
+          layer.toBlob(
+            (b) => (b ? resolve(b) : reject(Error("Lighting export failed."))),
+            "image/png",
+          ),
+        ),
+        canvas.width,
+        canvas.height,
+        "overlay",
+      );
     const stream = canvas.captureStream(30);
     try {
       const recorder = new MediaRecorder(stream, {

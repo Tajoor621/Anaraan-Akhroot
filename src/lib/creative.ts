@@ -1,3 +1,4 @@
+import { renderMP4 } from "./film.ts";
 /** Original, on-device templates. These are deterministic graphics, not neural inference. */
 export const templates = [
   {
@@ -587,6 +588,32 @@ export async function renderTemplate(
       return await png(c);
     }
     const seconds = Math.max(2, Math.min(10, s.seconds));
+    if (!window.MediaRecorder || !c.captureStream)
+      return await renderMP4(
+        c,
+        seconds,
+        async (time) => {
+          const video = a;
+          if (video instanceof HTMLVideoElement) {
+            const at =
+              Math.min(seconds - 1 / 24, time * seconds) % video.duration;
+            if (Math.abs(video.currentTime - at) > 0.001)
+              await new Promise<void>((resolve, reject) => {
+                const timeout = setTimeout(
+                  () => reject(Error("Video seek timed out.")),
+                  10000,
+                );
+                video.onseeked = () => {
+                  clearTimeout(timeout);
+                  resolve();
+                };
+                video.currentTime = at;
+              });
+          }
+          draw(ctx, t, s, a, b, time);
+        },
+        progress,
+      );
     if (a instanceof HTMLVideoElement) {
       a.loop = true;
       await a.play();

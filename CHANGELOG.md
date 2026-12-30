@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added frame-by-frame local MP4 export for still animation, templates, portrait lighting and video extension in browsers without MediaRecorder.
+
 - Added local WebP conversion for synthetic Horde references on browsers with PNG-only canvas export.
 - Expanded to eight supported Horde model choices, live worker availability, an opt-in foreground queue collector, and sequential guest batches.
 - Added configurable camera paths, size and duration for local still animation. Queued text-to-clip jobs retain these settings across reloads.

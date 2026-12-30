@@ -113,6 +113,35 @@ const { webkit, devices } = require("playwright"),
       await btn("Save new asset");
       await p.locator("article img").first().waitFor();
       console.log("WebKit", scale, message);
+      if (!failModel) {
+        // Exercise the iOS WebView path even when the test browser has MediaRecorder.
+        await p.evaluate(() =>
+          Object.defineProperty(window, "MediaRecorder", { value: undefined }),
+        );
+        await btn("Generate");
+        await btn("Image to video");
+        await p
+          .getByLabel("Add picture or video")
+          .setInputFiles("public/icons/icon-192.png");
+        await p.getByText(/Local animation ·/).click();
+        await p.getByLabel("Camera motion").selectOption("pan");
+        await p.getByLabel("Recording size").selectOption("540");
+        await p.getByLabel("Recording length").selectOption("2");
+        await p.locator("textarea:visible").fill("warm sunset");
+        await p.locator("form input[type=checkbox]").check();
+        await btn("Generate video");
+        const clip = p.locator("article video").first();
+        await clip.waitFor({ timeout: 60000 });
+        assert.deepEqual(
+          await clip.evaluate(async (video) => {
+            const blob = await (await fetch(video.src)).blob();
+            const header = await blob.slice(4, 8).text();
+            return [blob.type, header, blob.size > 1000];
+          }),
+          ["video/mp4", "ftyp", true],
+        );
+        console.log("WebKit MP4 export without MediaRecorder passed");
+      }
       await p.close();
     }
   } finally {

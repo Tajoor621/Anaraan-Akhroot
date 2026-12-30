@@ -1,3 +1,4 @@
+import { renderMP4 } from "./film";
 export type ClipOptions = {
   width: number;
   seconds: number;
@@ -210,7 +211,7 @@ export async function remix(
       ),
     );
   if (!canvas.captureStream || !window.MediaRecorder)
-    throw Error("Video recording unavailable. Try a still effect.");
+    return renderMP4(canvas, clip.seconds, frame);
   const stream = canvas.captureStream(24);
   try {
     const recorder = new MediaRecorder(stream, { videoBitsPerSecond: 6000000 }),

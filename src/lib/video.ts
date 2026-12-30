@@ -1,3 +1,4 @@
+import { composeMP4 } from "./film";
 async function withVideo<T>(
   blob: Blob,
   run: (video: HTMLVideoElement) => Promise<T>,
@@ -62,8 +63,10 @@ export const stitch = (first: Blob, second: Blob) =>
       const c = canvas(
           a.videoWidth * a.videoHeight >= b.videoWidth * b.videoHeight ? a : b,
         ),
-        ctx = c.getContext("2d")!,
-        stream = c.captureStream(30);
+        ctx = c.getContext("2d")!;
+      if (!c.captureStream || !window.MediaRecorder)
+        return composeMP4(first, second, c.width, c.height, "extend");
+      const stream = c.captureStream(30);
       const recorder = new MediaRecorder(stream, {
         videoBitsPerSecond: 6000000,
       });

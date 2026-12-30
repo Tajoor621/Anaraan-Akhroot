@@ -1,5 +1,5 @@
 import { FFmpeg } from "@ffmpeg/ffmpeg";
-import { frameSize } from "./math";
+import { frameSize } from "./math.ts";
 import {
   Input,
   BlobSource,
@@ -168,4 +168,116 @@ export async function film(file: Blob, o: Film, progress: (n: number) => void) {
   } finally {
     input.dispose();
   }
+}
+
+// Render by timestamp when a WebView lacks canvas.captureStream/MediaRecorder.
+// Keep frames in the worker's virtual filesystem only until the MP4 is muxed.
+export function renderMP4(
+  canvas: HTMLCanvasElement,
+  seconds: number,
+  draw: (fraction: number) => void | Promise<void>,
+  progress?: (percent: number) => void,
+) {
+  return withCodec(async (ff) => {
+    const fps = 24;
+    const frames = Math.round(seconds * fps);
+    let bytes = 0;
+    for (let i = 0; i < frames; i++) {
+      await draw(i / (frames - 1));
+      const jpeg = await new Promise<Blob>((resolve, reject) =>
+        canvas.toBlob(
+          (b) => (b ? resolve(b) : reject(Error("Frame export failed."))),
+          "image/jpeg",
+          0.92,
+        ),
+      );
+      bytes += jpeg.size;
+      if (bytes > 96 * 1024 * 1024)
+        throw Error(
+          "Recording memory limit reached. Choose a shorter clip or lower resolution.",
+        );
+      await ff.writeFile(
+        "f" + i + ".jpg",
+        new Uint8Array(await jpeg.arrayBuffer()),
+      );
+      progress?.(Math.round((70 * (i + 1)) / frames));
+    }
+    ff.on("progress", (e) =>
+      progress?.(70 + Math.round(Math.min(1, Math.max(0, e.progress)) * 29)),
+    );
+    const status = await ff.exec([
+      "-framerate",
+      String(fps),
+      "-i",
+      "f%d.jpg",
+      "-an",
+      "-vf",
+      "pad=ceil(iw/2)*2:ceil(ih/2)*2",
+      "-pix_fmt",
+      "yuv420p",
+      "-c:v",
+      "libx264",
+      "-preset",
+      "ultrafast",
+      "-b:v",
+      "6M",
+      "-movflags",
+      "+faststart",
+      "clip.mp4",
+    ]);
+    if (status)
+      throw Error("Local MP4 encoding failed. Try a smaller recording size.");
+    const data = await ff.readFile("clip.mp4");
+    if (typeof data === "string" || !data.length)
+      throw Error("Empty recording.");
+    progress?.(100);
+    return new Blob([new Uint8Array(data)], { type: "video/mp4" });
+  });
+}
+
+// Silent portrait overlays and letterboxed extensions share the bundled codec.
+export function composeMP4(
+  source: Blob,
+  second: Blob,
+  width: number,
+  height: number,
+  mode: "extend" | "overlay",
+) {
+  if (source.size + second.size > 180 * 1024 * 1024)
+    throw Error("Choose clips under 180 MB combined.");
+  return withCodec(async (ff) => {
+    const w = Math.ceil(width / 2) * 2,
+      h = Math.ceil(height / 2) * 2;
+    const fit = `scale=${w}:${h}:force_original_aspect_ratio=decrease:force_divisible_by=2,pad=${w}:${h}:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=24,format=yuv420p,setpts=PTS-STARTPTS`;
+    const graph =
+      mode === "extend"
+        ? `[0:v]${fit}[a];[1:v]${fit}[b];[a][b]concat=n=2:v=1:a=0[out]`
+        : `[0:v]scale=${w}:${h}[base];[base][1:v]overlay=0:0[out]`;
+    await ff.writeFile("first", new Uint8Array(await source.arrayBuffer()));
+    await ff.writeFile("second", new Uint8Array(await second.arrayBuffer()));
+    const code = await ff.exec([
+      "-i",
+      "first",
+      "-i",
+      "second",
+      "-filter_complex",
+      graph,
+      "-map",
+      "[out]",
+      "-an",
+      "-c:v",
+      "libx264",
+      "-preset",
+      "ultrafast",
+      "-pix_fmt",
+      "yuv420p",
+      "-b:v",
+      "6M",
+      "out.mp4",
+    ]);
+    if (code) throw Error("Local video composition failed. Try shorter clips.");
+    const data = await ff.readFile("out.mp4");
+    if (typeof data === "string" || !data.length) throw Error("Empty video.");
+    return new Blob([new Uint8Array(data)], { type: "video/mp4" });
+  });
 }
