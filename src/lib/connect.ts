@@ -1,3 +1,4 @@
+import { strictFree } from "../config";
 import { decrypt, encrypt } from "./crypto";
 import { getDB, getSettings } from "./db";
 import { pollinationsKeyProvider as provider } from "./providers/pollinations";
@@ -10,6 +11,7 @@ const base64 = (bytes: Uint8Array) =>
     .replaceAll("/", "_")
     .replace(/=+$/, "");
 export async function connect(key: CryptoKey, draft: string) {
+  if (strictFree) throw Error("Credit-based sign-in is disabled.");
   const verifier = base64(crypto.getRandomValues(new Uint8Array(32)));
   const digest = await crypto.subtle.digest(
     "SHA-256",

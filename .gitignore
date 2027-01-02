@@ -11,3 +11,4 @@ userkey.txt
 .dev.vars*
 .wrangler/
 dist-managed/
+dist-compat/

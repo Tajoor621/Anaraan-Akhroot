@@ -6,6 +6,8 @@ type Env = {
   RECEIPT_SECRET: string;
   AI_HORDE_API_KEY?: string;
   CF_DAILY?: string;
+  CF_FREE_CONFIRMED?: string;
+  HORDE_DAILY?: string;
   AI?: { run: (model: string, data: object) => Promise<{ image: string }> };
   QUOTA: {
     get: (key: string) => Promise<string | null>;
@@ -96,6 +98,8 @@ async function run(req: Request, env: Env) {
   if (!env.RECEIPT_SECRET || env.RECEIPT_SECRET.length < 32)
     return fail("studio_not_configured", 503);
   const users = JSON.parse(env.STUDIO_USERS || "{}") as Record<string, string>;
+  if (new Set(Object.values(users)).size !== Object.keys(users).length)
+    return fail("duplicate_invitation", 503);
   const auth = req.headers.get("Authorization");
   const user = Object.keys(users).find(
     (u) =>
@@ -106,12 +110,25 @@ async function run(req: Request, env: Env) {
   );
   if (!user || Object.keys(users).length > 4) return fail("unauthorized", 401);
   const date = dayUTC();
-  // LAST_VERIFIED 2026-12-28. These are operator settings, never converted from Neurons.
+  // Member reservations, not estimates of the account-wide Neuron balance.
   const limit = Number(env.CF_DAILY || 0);
-  const cf = env.AI && Number.isSafeInteger(limit) && limit > 0 ? limit : 0;
+  const queueLimit =
+    env.HORDE_DAILY === undefined ? null : Number(env.HORDE_DAILY);
+  if (
+    queueLimit !== null &&
+    (!Number.isSafeInteger(queueLimit) || queueLimit < 0)
+  )
+    return fail("invalid_daily_limit", 503);
+  const cf =
+    env.CF_FREE_CONFIRMED === "true" &&
+    env.AI &&
+    Number.isSafeInteger(limit) &&
+    limit > 0
+      ? limit
+      : 0;
   const key = (id: string) => ["quota", user, id, date].join(":");
   async function quota(id: string): Promise<QuotaInfo> {
-    const total = id === "cloudflare" ? cf : null;
+    const total = id === "cloudflare" ? cf : queueLimit;
     const used = Number((await env.QUOTA.get(key(id))) || 0);
     if (!Number.isSafeInteger(used) || used < 0) throw Error("invalid ledger");
     return {

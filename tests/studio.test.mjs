@@ -18,6 +18,7 @@ function setup() {
     RECEIPT_SECRET: "mock-only".repeat(5),
     STUDIO_USERS: JSON.stringify({ alice: token }),
     CF_DAILY: "1",
+    CF_FREE_CONFIRMED: "true",
     AI: {
       run: async (model) => {
         calls.push(model);
@@ -43,7 +44,7 @@ function setup() {
       ),
       env,
     );
-  return { request, data, calls };
+  return { request, data, calls, env };
 }
 test("UTC day, immutable event fields and usage rollover", () => {
   const time = Date.parse("2026-01-02T23:59:59Z");
@@ -154,4 +155,33 @@ test("ComfyUI sends a synthetic reference to loopback and collects the selected 
   );
   assert.equal((await comfy.poll(jobId, "")).assetBlob.type, "image/png");
   assert.deepEqual(seen, ["/upload/image", "/prompt", "/history/abc", "/view"]);
+});
+
+test("Only confirmed Workers Free, independent daily caps, no fifth member or shared invitation", async (t) => {
+  const { env, request, calls } = setup();
+  delete env.CF_FREE_CONFIRMED;
+  env.HORDE_DAILY = "1";
+  const http = t.mock.method(globalThis, "fetch", async () =>
+    Response.json({ id: "queued" }),
+  );
+  assert.equal((await (await request()).json()).cloudflare.total, 0);
+  assert.equal(
+    (await request({ ...input, provider: "cloudflare" })).status,
+    429,
+  );
+  assert.equal((await request(input)).status, 202);
+  assert.equal((await request({ ...input, tier: "adult" })).status, 429);
+  assert.equal((await (await request()).json()).horde.remaining, 0);
+  env.STUDIO_USERS = JSON.stringify({ alice: token, bob: token });
+  assert.equal((await request()).status, 503);
+  env.STUDIO_USERS = JSON.stringify({
+    alice: token,
+    bob: token + "2",
+    c: token + "3",
+    d: token + "4",
+    e: token + "5",
+  });
+  assert.equal((await request()).status, 401);
+  assert.equal(calls.length, 0);
+  assert.equal(http.mock.callCount(), 1);
 });

@@ -32,10 +32,10 @@ const { chromium } = require("playwright"),
       if (url.includes("/check/"))
         return r.fulfill({ json: { done: checks++ > 0, wait_time: 60 } });
       return r.fulfill({
-        json: { generations: [{ img: "https://test.fal.media/image" }] },
+        json: { generations: [{ img: "https://test.r2.cloudflarestorage.com/image" }] },
       });
     });
-    await p.route("https://test.fal.media/image", (r) =>
+    await p.route("https://test.r2.cloudflarestorage.com/image", (r) =>
       r.fulfill({
         body: fs.readFileSync("public/icons/icon-192.png"),
         contentType: "image/png",

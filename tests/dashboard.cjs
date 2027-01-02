@@ -105,7 +105,12 @@ const { chromium } = require("playwright"),
     await btn("Settings");
     const provider = p.getByLabel("Provider", { exact: true });
     assert.equal(await provider.inputValue(), "horde");
-    assert.equal(await provider.locator("option").count(), 1);
+    assert.deepEqual(
+      await provider
+        .locator("option")
+        .evaluateAll((options) => options.map((o) => o.value).sort()),
+      ["horde", "openrouter-free"],
+    );
     await p.getByText("Characters", { exact: true }).click();
     await p.fill("[name=name]", "Test profile");
     await p.fill("[name=bio]", "celebrity");

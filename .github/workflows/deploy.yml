@@ -30,6 +30,7 @@ jobs:
       - run: npm test
       - run: GITHUB_PAGES=true npm run build
         env:
+          VITE_ALLOW_PAID: "false"
           VITE_CONTACT_EMAIL: ${{ vars.CONTACT_EMAIL }}
           VITE_REPOSITORY: ${{ github.repository }}
           VITE_COMFY_ORIGIN: ${{ vars.VITE_COMFY_ORIGIN }}

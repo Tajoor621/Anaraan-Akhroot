@@ -2,11 +2,17 @@
 
 The GitHub Pages deployment is the standalone edition. It does not run Workers. Direct AI Horde guest generation defaults to standard filtering and anonymous dataset sharing. With Spicy on, choose the fictional-adult queue for text-only prompts. This does not override moderation. Encrypted personal keys, local edits, Gallery and Enhance continue to work. A paid key never becomes a free allowance.
 
+## Free accounts and balances
+
+- Anonymous AI Horde needs no key. For a personal account use Settings → Add free AI Horde key. Under Today’s free capacity select Check AI Horde balance to view kudos and concurrency. No daily image entitlement is inferred.
+- For standard text assistance only, use a dedicated [OpenRouter free account key](https://openrouter.ai/settings/keys) without payment, plugins, automatic recharge or provider keys. Select OpenRouter in Settings. The helper calls `GET /api/v1/key` on demand and checks `is_free_tier` and `free_model_daily_requests`. It refuses unverified, exhausted or funded accounts. Only the current prompt is shared with OpenRouter and a third-party model provider when you request a draft. Do not include sensitive details. The displayed balance after a draft is estimated by subtracting one. Recheck for use from other devices. Your device stores the encrypted key.
+- No relay recharge, paid trial, referral income or anonymous image allowance is required. Never paste a key into a public build variable. The published build does not enable funded providers.
+
 ## Private studio for up to four members
 
 1. Use a dedicated **Workers Free** account with no paid plan or automatic top-ups. Create a Cloudflare Pages project from this repository with Node 22.18 or newer, build command `npm ci && npm run build`, output `dist`, and build variables `APP_BASE=/`, `VITE_STUDIO=true`. Confirm the public contact in Settings. Changing host creates a different storage origin. Export the encrypted vault first, then import it on the new host.
 2. Create a KV namespace and bind it to the Pages Functions production environment as **QUOTA**. Set **STUDIO_USERS** as a secret containing a JSON object mapping short IDs to independent high-entropy invitation tokens. Generate each token locally with `openssl rand -hex 32`. Use one to four distinct IDs and tokens. Set **RECEIPT_SECRET** to a separate random value generated the same way. Rotate a member token to revoke access. Rotating the receipt secret invalidates outstanding queue tickets. Leave preview deployments unbound.
-3. Optionally bind Workers AI as **AI** and set **CF_DAILY** to the per-member number of normal requests to reserve per UTC day. Omit it or set it to zero to disable Cloudflare inference. Confirm FLUX.1 Schnell availability for the account first. The app cannot detect the account's billing plan. Do not attach a paid binding. Anonymous Horde needs no operator key. Set **AI_HORDE_API_KEY** only after checking the account's permissions for shared use.
+3. Set optional **HORDE_DAILY** to an integer per member per UTC day (zero disables submissions, omit for no studio cap). Optionally bind Workers AI as **AI**. After confirming Workers Free in the account dashboard set **CF_FREE_CONFIRMED=true** and **CF_DAILY** to the per-member number of normal requests to reserve per UTC day. Omit it or set it to zero to disable Cloudflare inference. Confirm FLUX.1 Schnell availability for the account first. The app cannot detect the account's billing plan. Do not attach a paid binding. Anonymous Horde needs no operator key. Set **AI_HORDE_API_KEY** only after checking the account's permissions for shared use.
 4. Redeploy with Functions enabled. The Pages adapter under `functions/studio` serves the Worker at the same origin. For a separate Workers deployment instead, replace the namespace ID in `worker/wrangler.toml`, provision Worker secrets with `npx wrangler secret put NAME --config worker/wrangler.toml`, and map `/studio/*` on your own domain to that Worker. Remove the AI binding if unused. Never add an API token to a VITE variable. Turn off request body logging. Use Cloudflare Access if the static shell itself must be private.
 5. Give each member their own invitation privately. After unlocking, open Generate → Today’s free capacity → Connect studio. Tokens live in memory for the session. A reload requires reconnecting. Access controls cover hosted requests. The DOB declaration is self-reported, not proof of age. The Worker checks the member token independently of the claimed user ID.
 
@@ -17,13 +23,14 @@ The GitHub Pages deployment is the standalone edition. It does not run Workers. 
 - The Worker rejects **every** image input, including uncertain ages. No face or age classifier is installed. Use device Enhance for uploads. For one synthetic Gallery reference, use standalone personal AI Horde or Local ComfyUI. ComfyUI defaults to 127.0.0.1 port 8188. For a separate GPU computer see the setup below. Set VITE_COMFY_CHECKPOINT to an installed compatible checkpoint. The default is sd_xl_base_1.0.safetensors. Browser local network restrictions can prevent access. ComfyUI stores input, output and workflow history outside this vault. Never expose it publicly.
 - The encrypted ledger counts successful generation requests. Server counters reserve submissions before processing, including failed requests. Gallery edits do not consume remote capacity. KV is eventually consistent and supports one write per second to a key. Space submissions apart. Concurrent members on the same ID can see stale counts. Use the Free plan as the hard spending boundary. Audit entries omit prompts and expire at the next pruning pass after 30 days.
 
-## Last verified 2026-12-28
+## Free-tier references checked 2027-01-02 UTC
 
 Run `npm run verify:quotas` with curl installed to recheck live documentation. Review changed terms before enabling any integration.
 
 | Service | Evidence and configuration |
 | --- | --- |
-| [Workers AI](https://developers.cloudflare.com/workers-ai/platform/pricing/) | 10,000 free Neurons per day shared across the account. No exact image conversion. Dashboard → Workers AI for usage. The AI binding replaces CF_ACCOUNT_ID and CF_API_TOKEN for inference. For CLI deployments use a scoped deployment token in the CLI environment only. |
+| [OpenRouter](https://openrouter.ai/docs/api/reference/limits) | Published base free rate 20 requests per minute and 50 per day. The app reads the account counter and requires an unfunded free tier. No paid model fallback. |
+| [Workers AI](https://developers.cloudflare.com/workers-ai/platform/pricing/) | 10,000 free Neurons per day shared across the account. No guaranteed image count. Only enable a free binding, with no paid overages. Dashboard → Workers AI for usage. The AI binding replaces CF_ACCOUNT_ID and CF_API_TOKEN for inference. For CLI deployments use a scoped deployment token in the CLI environment only. |
 | [KV](https://developers.cloudflare.com/kv/platform/limits/) | 1,000 free writes per day across different keys. |
 | [Pages](https://developers.cloudflare.com/pages/platform/limits/) | 500 free builds per month. Private source supported. |
 | [Horde](https://aihorde.net/terms) | Queue and kudos, no guaranteed throughput. [Register](https://aihorde.net/register) for a personal key. 512 and 576 are conservative picker options. Model availability varies. |
@@ -31,6 +38,8 @@ Run `npm run verify:quotas` with curl installed to recheck live documentation. R
 | [Venice](https://docs.venice.ai/overview/pricing) | VENICE_API_KEY is optional standalone BYOK in the encrypted vault only. Web usage never credits the API. |
 | [Pollinations](https://enter.pollinations.ai/) | No guaranteed Quest balance. Authenticated calls remain outside Zero-cost mode. Classic is a manual standalone attempt only. |
 | Perchance | No supported public API verified. PERCHANCE_WRAPPER_URL is reserved and disabled. No browser token forwarding, rewarded ads or paid failover. |
+
+PicklePort advertises pay-as-you-go pricing. Groq and Gemini have account-dependent free tiers, but the studio cannot verify a zero-spend ceiling for those keys. None are routed. ZeroGPU minutes are compute time and require a separately reviewed Space. Do not use free accounts to evade provider rules or rate limits.
 
 ## Checks
 

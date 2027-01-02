@@ -1,3 +1,4 @@
+import { strictFree } from "../config";
 import { auditEvent, dayUTC, nextUsage, type Usage } from "./usage";
 import { openDB, deleteDB, type IDBPDatabase } from "idb";
 
@@ -157,7 +158,11 @@ async function inspect(n: string): Promise<Settings | undefined> {
   }
 }
 export async function getSettings(): Promise<Settings> {
-  return { ...defaults, ...((await inspect(name)) ?? (await inspect(legacy))) };
+  return {
+    ...defaults,
+    ...((await inspect(name)) ?? (await inspect(legacy))),
+    ...(strictFree ? { zeroCost: true } : {}),
+  };
 }
 export async function saveSettings(change: Partial<Settings>) {
   if (!current || !session) throw Error("Locked");
@@ -165,6 +170,7 @@ export async function saveSettings(change: Partial<Settings>) {
   const next: Settings = {
     ...(await tx.store.get("app")),
     ...change,
+    ...(strictFree ? { zeroCost: true } : {}),
     id: "app",
   };
   await tx.store.put(next);
@@ -226,6 +232,18 @@ export async function getDB() {
     async get<S extends Store>(s: S, id: string) {
       const r = await db.get(s, id);
       return r ? read(s, r) : undefined;
+    },
+    async usageToday(date: string) {
+      const ids = await db.getAllKeys("usage_ledger");
+      const rows = await Promise.all(
+        ids
+          .filter((id) => String(id).endsWith(":" + date))
+          .map(async (id) => {
+            const record = await db.get("usage_ledger", id);
+            return record ? read("usage_ledger", record) : undefined;
+          }),
+      );
+      return rows.filter((r): r is Usage => r?.dateUTC === date);
     },
     async getAll<S extends Store>(s: S) {
       const result: Rows[S][] = [];

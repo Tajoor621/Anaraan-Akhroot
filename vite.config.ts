@@ -15,10 +15,22 @@ export default defineConfig({
     {
       name: "private-engine-origin",
       transformIndexHtml(html, ctx) {
-        const origin = loadEnv(
+        const env = loadEnv(
           ctx.server?.config.mode ?? "production",
           process.cwd(),
-        ).VITE_COMFY_ORIGIN;
+        );
+        if (env.VITE_STUDIO === "true") {
+          html = html.replace(
+            /connect-src [^;]+;/,
+            "connect-src 'self' data: blob:;",
+          );
+        } else if (env.VITE_ALLOW_PAID === "true") {
+          html = html.replace(
+            "connect-src ",
+            "connect-src https://api.venice.ai https://*.venice.ai https://queue.fal.run https://*.fal.media https://fal.media https://api.replicate.com https://*.replicate.delivery https://replicate.delivery https://gen.pollinations.ai https://enter.pollinations.ai ",
+          );
+        }
+        const origin = env.VITE_COMFY_ORIGIN;
         if (!origin) return html;
         const url = new URL(origin);
         if (url.protocol !== "https:" || url.origin !== origin)
@@ -40,7 +52,9 @@ export default defineConfig({
           math: "Co48D0Dg",
         })) {
           const entry = Object.values(bundle).find(
-            (item) => item.type === "chunk" && item.isEntry &&
+            (item) =>
+              item.type === "chunk" &&
+              item.isEntry &&
               item.facadeModuleId?.endsWith("/src/lib/" + name + ".ts"),
           );
           if (!entry) throw Error("Missing processor entry " + name);
@@ -155,7 +169,12 @@ export default defineConfig({
     sourcemap: false,
     rolldownOptions: {
       preserveEntrySignatures: "exports-only",
-      input: ["index.html", "src/lib/upscale.ts", "src/lib/film.ts", "src/lib/math.ts"],
+      input: [
+        "index.html",
+        "src/lib/upscale.ts",
+        "src/lib/film.ts",
+        "src/lib/math.ts",
+      ],
     },
   },
 });

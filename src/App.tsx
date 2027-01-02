@@ -1,3 +1,5 @@
+import PromptHelper from "./PromptHelper";
+import { freeText } from "./lib/freeText";
 import ClipControls from "./ClipControls";
 import { defaultClip } from "./lib/remix";
 import EngineCheck from "./EngineCheck";
@@ -10,7 +12,7 @@ import Capacity from "./Capacity";
 import { managed, routes } from "./lib/studio";
 import Enhance from "./Enhance";
 import Storage from "./Storage";
-import { CHAT_ENABLED, CONTACT_EMAIL, REPOSITORY } from "./config";
+import { strictFree, CHAT_ENABLED, CONTACT_EMAIL, REPOSITORY } from "./config";
 import { catalog, styles } from "./lib/catalog";
 import { freeProvider } from "./lib/policy";
 import { backup, saveSettings } from "./lib/db";
@@ -95,7 +97,7 @@ function Studio() {
   const [adultQueue, adultMode] = useState(false);
   const [filePrompt, editFile] = useState("");
   const [morph, setMorph] = useState("");
-  const [setup, setupMode] = useState("venice");
+  const [setup, setupMode] = useState(strictFree ? "horde" : "venice");
   function addPollinations() {
     setupMode("pollinations");
     open("Settings");
@@ -145,7 +147,7 @@ function Studio() {
   }
   useEffect(() => {
     void refresh();
-    if (!managed)
+    if (!managed && !strictFree)
       finishConnection(s.sessionKey!)
         ?.then(async (saved) => {
           await refresh();
@@ -172,6 +174,7 @@ function Studio() {
         history.replaceState(null, "", location.pathname);
       })();
   }, [refresh, s.sessionKey]);
+  const helper = providers.find((p) => p.id === freeText.id);
   const saved = providers.filter(
     (p) =>
       allowed(p.id) &&
@@ -799,6 +802,16 @@ function Studio() {
                       }}
                     />
                   </label>
+                  {!managed && !offline && helper && (
+                    <PromptHelper
+                      account={helper}
+                      prompt={prompt}
+                      apply={(text) => {
+                        write(text);
+                        agree(false);
+                      }}
+                    />
+                  )}
                   {provider ? (
                     <label>
                       Provider
@@ -1228,7 +1241,7 @@ function Studio() {
           <label>
             <input
               type="checkbox"
-              disabled={busy || managed}
+              disabled={busy || strictFree}
               checked={managed || s.zeroCost !== false}
               onChange={async (e) => {
                 agree(false);
@@ -1243,8 +1256,10 @@ function Studio() {
           </label>
           <p>
             {managed
-              ? "Studio membership covers hosted generation."
-              : "Zero-cost mode excludes billed APIs. Local editing and animation need no key. AI video supports your own ComfyUI GPU."}
+              ? "Invitation required for hosted generation. Paid APIs are locked."
+              : strictFree
+                ? "Locked to $0. Paid APIs and credit-based fallbacks are disabled in this build."
+                : "Zero-cost mode excludes billed APIs. Local editing and animation need no key. AI video supports your own ComfyUI GPU."}
           </p>
           <details>
             <summary>Characters</summary>
@@ -1285,7 +1300,8 @@ function Studio() {
               {" "}
               <p>
                 Guest generation is ready. Add your own free AI Horde key to
-                restyle synthetic photos and improve queue priority.
+                restyle synthetic photos and improve queue priority. Select
+                OpenRouter for optional free text drafts.
               </p>
               <button onClick={() => setupMode("horde")}>
                 Add free AI Horde key
@@ -1295,7 +1311,7 @@ function Studio() {
                 draft={JSON.stringify({ prompt, output })}
                 start={setup}
                 onSaved={(providerId) => {
-                  choose(providerId);
+                  if (providerId !== freeText.id) choose(providerId);
                   agree(false);
                   if (
                     setup === "pollinations" &&

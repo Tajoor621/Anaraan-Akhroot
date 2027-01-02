@@ -1,3 +1,4 @@
+import { freeText } from "./lib/freeText";
 import { connect } from "./lib/connect";
 import { useState } from "react";
 import { getDB } from "./lib/db";
@@ -17,8 +18,9 @@ export default function ProviderSetup({
   const [id, select] = useState(start);
   const [notice, notify] = useState("");
   const zero = useSettings((s) => s.zeroCost !== false);
-  const locked = zero && id !== "horde";
-  const provider = getProvider(id)!;
+  const helper = id === freeText.id;
+  const locked = zero && id !== "horde" && !helper;
+  const provider = helper ? freeText : getProvider(id)!;
   const { providers, refresh } = useLibrary();
   const key = useSettings((s) => s.sessionKey)!;
   return (
@@ -71,6 +73,7 @@ export default function ProviderSetup({
           value={id}
           onChange={(e) => select(e.target.value)}
         >
+          <option value={freeText.id}>{freeText.label}</option>
           {listProviders()
             .filter(
               (p) =>
@@ -87,6 +90,22 @@ export default function ProviderSetup({
               </option>
             ))}
         </select>
+        {helper && (
+          <>
+            <a
+              href="https://openrouter.ai/settings/keys"
+              target="_blank"
+              rel="noreferrer"
+            >
+              Get an OpenRouter key ↗
+            </a>
+            <p>
+              Use a free account without billing or auto-recharge. Text drafts
+              only. The helper checks your free request balance before each
+              draft and never uses a paid fallback.
+            </p>
+          </>
+        )}
         {id === "horde" && (
           <>
             <a
@@ -131,11 +150,13 @@ export default function ProviderSetup({
           />
         )}
         <p>
-          {id === "horde"
-            ? "Your personal key is encrypted on this device. Queue availability varies."
-            : "Requests go directly to " +
-              provider.label +
-              " and may cost credits. Check the plan and model rules."}
+          {helper
+            ? "Your key is encrypted in this vault."
+            : id === "horde"
+              ? "Your personal key is encrypted on this device. Queue availability varies."
+              : "Requests go directly to " +
+                provider.label +
+                " and may cost credits. Check the plan and model rules."}
         </p>
         <a href={provider.tosUrl} target="_blank" rel="noreferrer">
           Read {provider.label} terms ↗

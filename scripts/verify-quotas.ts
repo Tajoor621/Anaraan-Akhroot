@@ -3,6 +3,11 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 const sources = [
   [
+    "OpenRouter free text (RPM, requests/day)",
+    "https://openrouter.ai/docs/api/reference/limits.md",
+    /Less than 10 \| \d+ \| [\d,]+/i,
+  ],
+  [
     "Cloudflare Workers AI",
     "https://developers.cloudflare.com/workers-ai/platform/pricing/",
     /Workers Free [\d,]+ Neurons per day/i,
@@ -25,7 +30,7 @@ const sources = [
   [
     "Horde",
     "https://aihorde.net/api/swagger.json",
-    /anonymous daily image cap: [0-9]+/i,
+    /Lookup user details based on their API key/i,
   ],
   ["Pollinations", "https://enter.pollinations.ai/", /\d+ RPM/i],
   ["Venice", "https://docs.venice.ai/overview/pricing", /\$[\d.]+ per image/i],

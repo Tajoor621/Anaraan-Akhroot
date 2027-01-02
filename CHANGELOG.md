@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Locked default releases to free routes, including restored settings and network policy. Kept funded adapters in isolated compatibility tests.
+- Added optional OpenRouter free-only text assistance, live account checks, encrypted key storage and local draft usage.
+- Added personal Horde balance checks and managed member caps, denied duplicate membership tokens and required explicit Workers Free confirmation for Cloudflare inference.
+- Reduced daily usage reads to current-day records and paused hidden-tab refreshes.
+
 - Separated negative prompts from scene instructions. Added field-specific safety explanations and corrected false positives for common photo edits, kind expressions and forced perspective.
 
 - Added frame-by-frame local MP4 export for still animation, templates, portrait lighting and video extension in browsers without MediaRecorder.

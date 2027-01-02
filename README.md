@@ -34,14 +34,24 @@ The public app uses **Anaraan Akhroot Studio**. Vault identifiers, backup verifi
 - **Gallery** searches prompts, tags, project and provider. It supports favorites, deletion, 24 results per page, page JSON export up to 24 MiB of raw assets, individual download and file sharing where the OS supports it. Downloads and Gallery exports are unencrypted. Do not confuse them with a vault backup.
 - **Settings** includes storage estimates, vault export, updates, locking and wipe. Wipe removes both database names, the app caches and its scoped service worker. Close other open tabs first. Previously exported files and provider-side histories are independent.
 
+## Strict $0 release
+
+GitHub Pages and default builds lock Zero-cost mode on, including for imported or previously unlocked paid vaults. Existing keys stay encrypted and can be removed. The public release blocks network connections to credit-based generation hosts. Optional funded adapters are preserved in source and exercised with simulated responses in a separate test build. Only `dist` is published.
+
+**For a private group** follow the [one to four member setup](SETUP.md#private-studio-for-up-to-four-members). GitHub Pages is public. A managed Pages Function authorizes hosted requests with independent invitations. Put the entire site behind access control if the static app must also be private.
+
+**Free text drafts** are optional in the standalone edition. Under Settings select OpenRouter · Free prompt helper and save a personal free account key. Generate → Prompt helper checks the daily account balance and can send the current prompt to a free model for a standard scene description. Review before applying. Photos, saved profiles and the negative prompt are excluded. Free text requests do not purchase image or video inference.
+
 ## Zero-cost ledger
 
 | Workflow | Operator | User |
 |---|---|---|
 | Device vault, editing, enhancement, download, local recording | $0 | Device compute, storage and bandwidth |
 | AI Horde guest or personal key | $0 | Volunteer queue and kudos. Standalone defaults to standard filtering. When Spicy is on, text-only requests can explicitly select the fictional-adult queue. Managed text requests support a fictional adult queue. Guest results may be shared for dataset use |
+| [OpenRouter free text](https://openrouter.ai/docs/api/reference/limits) | $0 | Free account required. Only `openrouter/free` with zero price caps. The account endpoint supplies the actual daily limit. No paid retries |
+| Cloudflare Workers AI (managed only) | Workers Free only | Standard scenes only. Shared Neuron allowance with separate per-member submission caps |
 | Pollinations Classic | $0 | Limited standard access. Verification or capacity restrictions can prevent browser requests |
-| Authenticated Pollinations, Venice, fal.ai, Replicate and paid cloud video | $0 | BYOK or user-authorized account credits. Disabled in Zero-cost mode, which defaults on |
+| Authenticated Pollinations, Venice, fal.ai, Replicate and paid cloud video | $0 | BYOK or user-authorized account credits. Disabled in the release build |
 | Hosting and CI | $0 within published free limits | No subscription required by the app |
 
 Spicy mode and Zero-cost mode are independent. Spicy starts on for verified adults. A free route does not guarantee permission for adult content. No automatic fallback to a paid route. Free tiers often prohibit adult content. Paid access also requires an eligible model and compliance with provider rules. Local text-to-image WebGPU generation remains a stub.
@@ -77,7 +87,7 @@ Silent video processing caps input at 30 seconds with a 1,800-frame output limit
 
 Use Node 22.18+ or 24. Run `npm ci`, `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`, `npx playwright install chromium` and `npm run test:e2e`. The test runner starts its own preview. Set CHROMIUM_PATH to use a system browser. Playwright simulates provider responses and sharing, and processes local fixture media. Production source maps are disabled. The development server has no service worker.
 
-Set VITE_CONTACT_EMAIL to an actual monitored reporting address. On GitHub Actions set the repository variable CONTACT_EMAIL. Until set, the UI links to the repository issue tracker. This link may become inaccessible after privatization. Never put a private key into a VITE_ variable.
+Set VITE_CONTACT_EMAIL to an actual monitored reporting address. On GitHub Actions set the repository variable CONTACT_EMAIL. The configured public contact is used as the fallback. Never put a private key into a VITE_ variable.
 
 Set APP_BASE to a slash-delimited path, default /. GITHUB_PAGES=true selects the existing project path. For the public source repository choose Settings → Pages → Source → GitHub Actions. Branch-based publishing can race the workflow and expose raw TypeScript. The Actions deployment job waits for active branch publishes, skips superseded revisions and excludes private repositories. Choose Actions as the sole source to prevent a temporary raw-source deployment.
 

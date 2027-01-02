@@ -1,3 +1,4 @@
+import { strictFree } from "../config";
 import { encodeWebP } from "./film";
 import { managed } from "./studio";
 import { freeProvider, maySend } from "./policy";
@@ -69,6 +70,7 @@ export async function generate(
   const source = ref?.blob;
   const offline = provider.id === localMotion.id;
   const zero =
+    strictFree ||
     useSettings.getState().zeroCost !== false ||
     (await getSettings()).zeroCost !== false;
   if (
@@ -206,7 +208,8 @@ export async function generate(
     async function ensureEnabled() {
       if (
         !freeProvider(provider.id) &&
-        (useSettings.getState().zeroCost !== false ||
+        (strictFree ||
+          useSettings.getState().zeroCost !== false ||
           (await getSettings()).zeroCost !== false)
       )
         throw Error("Zero-cost mode is enabled. Paid requests paused.");

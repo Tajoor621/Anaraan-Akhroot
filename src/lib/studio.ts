@@ -17,6 +17,7 @@ export async function studioCall(body?: object) {
       ? "/studio/generate"
       : "/studio/quota?userId=" + encodeURIComponent(userId),
     {
+      signal: AbortSignal.timeout(body ? 90000 : 12000),
       credentials: "omit",
       cache: "no-store",
       redirect: "error",
@@ -37,11 +38,13 @@ export async function studioCall(body?: object) {
         : {}),
     },
   );
+  if (session?.token !== token || session.userId !== userId)
+    throw Error("Studio session changed.");
   const data = await response.json();
   if (!response.ok)
     throw Error(
       data.error === "quota_exhausted"
-        ? "Daily capacity exhausted. Try the volunteer queue."
+        ? "Daily studio capacity exhausted. Try local tools or check after 00:00 UTC."
         : data.error || "Studio unavailable",
     );
   return data;
